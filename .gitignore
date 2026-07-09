@@ -8,3 +8,6 @@ run/
 
 # Python
 __pycache__/
+
+#agent files
+agent-session-retrospectives/

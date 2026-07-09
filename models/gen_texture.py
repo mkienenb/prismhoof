@@ -1,72 +1,54 @@
 #!/usr/bin/env python3
-"""Paint a placeholder entity atlas from gen_model.py's packed rects.
+"""Paint placeholder entity atlases from each model spec's packed rects.
 
 Each box gets a flat colour keyed off its group, with a lighter top edge so
-face orientation is readable in game. Run through Blender's interpreter --
-it uses bpy's image writer, not PIL.
+face orientation is readable in game. Colours can never drift from the UVs
+because the rects come from the same pack() the Kotlin was generated from.
+
+Run through Blender's interpreter -- it uses bpy's image writer, not PIL.
 """
-import colorsys
 import importlib.util
+import os
 
 import bpy
 
-SPEC = "/home/minecraft/Blender/models/gen_model.py"
-OUT = ("/home/minecraft/Blender/src/main/resources/assets/robot"
-       "/textures/entity/robot.png")
+import sys
 
-# Hue per group, so limbs read as distinct in a render.
-HUES = {
-    "head": 0.58,
-    "body": 0.33,
-    "armLeft": 0.08,
-    "armRight": 0.02,
-    "legLeft": 0.75,
-    "legRight": 0.83,
-}
+MODELS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, MODELS)
+
+import modelgen  # noqa: E402
+
+SPECS = ["gen_model.py", "gen_stick_model.py"]
 
 
-def load_spec():
-    spec = importlib.util.spec_from_file_location("gen_model", SPEC)
+def load(path):
+    spec = importlib.util.spec_from_file_location(
+        os.path.basename(path)[:-3], path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-def main():
-    gm = load_spec()
-    items, tex_h, used_h = gm.pack()
-    w, h = gm.TEX_W, tex_h
+def paint(mod):
+    items, tex_h, used_h = mod.pack()
+    w, h = mod.TEX_W, tex_h
+    px = modelgen.atlas_pixels(items, w, h, mod.HUES, **getattr(mod, "PAINT", {}))
 
-    # RGBA, row 0 = bottom in Blender's buffer.
-    px = [0.0] * (w * h * 4)
-
-    def put(x, y, rgb):
-        """(x, y) in MC texture space: origin top-left."""
-        if not (0 <= x < w and 0 <= y < h):
-            return
-        by = h - 1 - y  # flip into Blender's bottom-up buffer
-        i = (by * w + x) * 4
-        px[i], px[i + 1], px[i + 2], px[i + 3] = rgb[0], rgb[1], rgb[2], 1.0
-
-    for it in items:
-        hue = HUES[it["g"]]
-        # Vary value slightly per box so neighbours in a group stay separable.
-        v = 0.55 + 0.30 * ((hash(it["b"]) % 5) / 4.0)
-        base = colorsys.hsv_to_rgb(hue, 0.65, v)
-        light = colorsys.hsv_to_rgb(hue, 0.35, min(1.0, v + 0.30))
-        for dy in range(it["h"]):
-            for dx in range(it["w"]):
-                put(it["u"] + dx, it["v"] + dy, light if dy == 0 else base)
-
-    img = bpy.data.images.new("robot_atlas", width=w, height=h, alpha=True)
+    name = os.path.basename(mod.TEXTURE_OUT)[:-4] + "_atlas"
+    img = bpy.data.images.new(name, width=w, height=h, alpha=True)
     img.pixels[:] = px
-    img.filepath_raw = OUT
+    img.filepath_raw = mod.TEXTURE_OUT
     img.file_format = "PNG"
     img.save()
     bpy.data.images.remove(img)
 
-    return {"atlas": f"{w}x{tex_h}", "rows_used": used_h, "boxes": len(items),
-            "out": OUT}
+    return {"atlas": f"{w}x{tex_h}", "rows_used": used_h,
+            "boxes": len(items), "out": mod.TEXTURE_OUT}
+
+
+def main():
+    return {"painted": [paint(load(os.path.join(MODELS, s))) for s in SPECS]}
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ import net.minecraft.registry.Registries
 import net.minecraft.registry.Registry
 import net.minecraft.util.Identifier
 import org.gamenet.minecraft.robot.entity.RobotEntity
+import org.gamenet.minecraft.robot.entity.StickFigureEntity
 import org.slf4j.LoggerFactory
 
 object RobotMod : ModInitializer {
@@ -23,8 +24,19 @@ object RobotMod : ModInitializer {
             .build("robot"),
     )
 
+    val STICK_FIGURE: EntityType<StickFigureEntity> = Registry.register(
+        Registries.ENTITY_TYPE,
+        Identifier.of(MOD_ID, "stick_figure"),
+        EntityType.Builder.create(::StickFigureEntity, SpawnGroup.CREATURE)
+            .dimensions(0.6f, 1.95f)
+            .build("stick_figure"),
+    )
+
     override fun onInitialize() {
         FabricDefaultAttributeRegistry.register(ROBOT, RobotEntity.createRobotAttributes())
+        FabricDefaultAttributeRegistry.register(
+            STICK_FIGURE, StickFigureEntity.createStickFigureAttributes(),
+        )
         logger.info("Robot initialized")
     }
 }

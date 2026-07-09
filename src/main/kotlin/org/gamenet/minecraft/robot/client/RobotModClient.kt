@@ -5,7 +5,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry
 import org.gamenet.minecraft.robot.RobotMod
 import org.gamenet.minecraft.robot.client.model.RobotModel
+import org.gamenet.minecraft.robot.client.model.StickFigureModel
 import org.gamenet.minecraft.robot.client.render.RobotEntityRenderer
+import org.gamenet.minecraft.robot.client.render.StickFigureEntityRenderer
 
 object RobotModClient : ClientModInitializer {
     override fun onInitializeClient() {
@@ -13,6 +15,11 @@ object RobotModClient : ClientModInitializer {
             RobotModel.texturedModelData()
         }
         EntityRendererRegistry.register(RobotMod.ROBOT, ::RobotEntityRenderer)
+
+        EntityModelLayerRegistry.registerModelLayer(StickFigureModel.LAYER) {
+            StickFigureModel.texturedModelData()
+        }
+        EntityRendererRegistry.register(RobotMod.STICK_FIGURE, ::StickFigureEntityRenderer)
         RobotMod.logger.info("Robot client initialized")
     }
 }
