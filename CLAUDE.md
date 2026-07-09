@@ -130,3 +130,15 @@ cycle look right. Only `runClient` plus a human looking at the screen shows that
 When backgrounding a command, tail the file you actually redirected to. Redirecting
 gradle to a log and then monitoring the task's own output file yields silence, which
 reads identically to "no errors."
+
+## Shell and git
+
+Shell commands must be **statically analyzable** — no `$(...)` command substitution,
+no heredocs, no `find`/`unzip` piped into each other in one line. Run the `find`
+first, read the path, then use it literally in the next command.
+
+Commit with repeated `git commit -m` flags, one per paragraph. Not a heredoc.
+
+Say in every commit message what was verified and what was not. `compileKotlin`
+passing means the Yarn names are real; it means nothing about whether the thing
+looks right on screen.
