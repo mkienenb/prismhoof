@@ -68,6 +68,37 @@ A model only renders once three things are registered:
 
 There is no spawn egg; put one in the world with `/summon robot:robot`.
 
+## Render layers
+
+Vanilla's own shaders and formats are the only authority here, and they are readable.
+Loom caches the client jar at
+`~/.gradle/caches/fabric-loom/1.21.1/minecraft-client.jar`; the shaders live under
+`assets/minecraft/shaders/core/`. Read them with `unzip -p` rather than guessing —
+`.claude/settings.local.json` already grants the access. Do not reason from memory
+about which layer blends how; several of these differ from what tutorials describe.
+
+Two traps, both of which have already cost a debugging cycle:
+
+- **A layer's `VertexFormat` is not its shader's inputs.** `rendertype_beacon_beam.vsh`
+  declares only `Position`, `Color`, `UV0`, but the layer's format also declares `UV2`
+  and `Normal`, and `BufferBuilder` throws `IllegalStateException: Missing elements in
+  vertex` on any element the format declares and you skip. Write every declared
+  element; the shader is free to ignore them. Reading the `.vsh` tells you what the GPU
+  consumes, never what the buffer requires.
+- **The entity shaders have an alpha cutout, and it runs against the texture alone.**
+  `rendertype_entity_translucent{,_emissive}.fsh` and `rendertype_energy_swirl.fsh` all
+  open with `if (color.a < 0.1) discard;` *before* `vertexColor` is multiplied in. Any
+  soft-edged texture loses its whole tail below alpha 0.1 and gains a hard contour
+  there. Per-vertex alpha is unaffected, so fades driven by vertex colour are safe.
+  `rendertype_beacon_beam` and `rendertype_lightning` have no cutout.
+
+For anything meant to read as light rather than as a surface, prefer
+`RenderLayer.getBeaconBeam(texture, true)`: no cutout, no lightmap sampler (so it is
+emissive without asking), translucent blending, and it depth-*tests* while writing only
+colour — so world geometry occludes it but it never occludes itself. It also draws
+backfaces, so emit **one** winding. A second, mirrored quad blends over the first and
+doubles the opacity.
+
 ## Entity model conventions
 
 `RobotModel.kt` is **generated** — edit `models/gen_model.py` and regenerate.
@@ -115,6 +146,13 @@ For Prism, drop Fabric API and fabric-language-kotlin into the instance's `mods/
 alongside `robot-<version>.jar`, or the Kotlin entrypoint adapter won't resolve and the
 mod silently fails to load.
 
+`runClient` is **the user's session**, not a probe to be run and reaped. Launch it when
+asked, then leave it alone — no rebuilds, no `--stop`, no gradle or java invocations
+that might disturb it — until the user says they are done looking. A background
+`tail -f` of the log filtered for `Game crashed|Missing elements|Exception` catches a
+crash without touching the running game. Only the user can drive to the state under
+test, and only the user can see it.
+
 ## Verifying
 
 Render to `tmp/` and actually look at the image before claiming something works;
@@ -126,6 +164,11 @@ distribution, `./gradlew --stop` first.
 
 Compiling proves the API names; it says nothing about whether pivots, UVs, or the walk
 cycle look right. Only `runClient` plus a human looking at the screen shows that.
+
+Nor does a clean `runClient` mean the effect is correct — it means nothing threw. The
+rainbow ribbon compiled, loaded, and ran for eight minutes while drawing an opaque slab
+with razor edges. Separate "it did not crash" from "it looks right" in every report,
+and say which one you actually have.
 
 When backgrounding a command, tail the file you actually redirected to. Redirecting
 gradle to a log and then monitoring the task's own output file yields silence, which
