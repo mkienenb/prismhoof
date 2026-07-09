@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "mcp__blender",
+      "Read(//home/minecraft/Blender/**)",
+      "Bash(/home/minecraft/Apps/blender-5.1.2-linux-x64/5.1/python/bin/python3.13 *)",
+      "Bash(awk *)",
+      "Bash(cat *)",
+      "Bash(diff *)",
+      "Bash(find *)",
+      "Bash(grep *)",
+      "Bash(head *)",
+      "Bash(jar tf *)",
+      "Bash(ls *)",
+      "Bash(rg *)",
+      "Bash(sort *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(xargs *)",
+      "Bash(git add:*)",
+      "Bash(git commit *)",
+      "Bash(git cherry-pick --no-commit *)",
+      "Bash(git cherry-pick -n *)",
+      "Bash(git restore *)",
+      "Bash(git reset *)",
+      "Bash(git rm *)",
+      "Bash(git stash *)",
+      "Read(/**)",
+      "Read(//tmp/**)",
+      "Skill(*)",
+      "mcp__ide__getDiagnostics"
+    ]
+  }
+}

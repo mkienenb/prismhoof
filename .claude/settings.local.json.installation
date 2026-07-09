@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Read(//home/minecraft/**)",
+      "Bash(python3 *)",
+      "WebSearch",
+      "WebFetch(domain:www.blender.org)",
+      "WebFetch(domain:pypi.org)",
+      "WebFetch(domain:projects.blender.org)",
+      "Bash(curl -sL --max-time 25 https://projects.blender.org/lab/blender_mcp/raw/branch/main/README.md)",
+      "Bash(curl -sL -o /dev/null -w \"%{http_code}\\\\n\" --max-time 20 https://projects.blender.org/lab/blender_mcp)",
+      "Bash(curl -sL -o /dev/null -w \"%{http_code}\\\\n\" --max-time 20 https://pypi.org/simple/mcp/)",
+      "Bash(curl -sL -o /dev/null -w \"%{http_code}\\\\n\" --max-time 20 https://github.com)",
+      "Bash(/home/minecraft/Apps/blender-5.1.2-linux-x64/5.1/python/bin/python3.13 *)"
+    ]
+  }
+}
