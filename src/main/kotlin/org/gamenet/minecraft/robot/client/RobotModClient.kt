@@ -4,9 +4,11 @@ import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry
 import org.gamenet.minecraft.robot.RobotMod
+import org.gamenet.minecraft.robot.client.model.BabyUnicornModel
 import org.gamenet.minecraft.robot.client.model.RobotModel
 import org.gamenet.minecraft.robot.client.model.StickFigureModel
 import org.gamenet.minecraft.robot.client.model.UnicornModel
+import org.gamenet.minecraft.robot.client.render.BabyUnicornEntityRenderer
 import org.gamenet.minecraft.robot.client.render.RobotEntityRenderer
 import org.gamenet.minecraft.robot.client.render.StickFigureEntityRenderer
 import org.gamenet.minecraft.robot.client.render.UnicornEntityRenderer
@@ -27,6 +29,11 @@ object RobotModClient : ClientModInitializer {
             UnicornModel.texturedModelData()
         }
         EntityRendererRegistry.register(RobotMod.UNICORN, ::UnicornEntityRenderer)
+
+        EntityModelLayerRegistry.registerModelLayer(BabyUnicornModel.LAYER) {
+            BabyUnicornModel.texturedModelData()
+        }
+        EntityRendererRegistry.register(RobotMod.BABY_UNICORN, ::BabyUnicornEntityRenderer)
         RobotMod.logger.info("Robot client initialized")
     }
 }

@@ -167,16 +167,30 @@ def emit(groups, spec):
 
 
 def hue_of(hues, group, box, sat):
-    """Resolve a box's (hue, sat).
+    """Resolve a box's (hue, sat, value); value is None to mean "derive it".
 
     `hues` is keyed by group name, and optionally by "group.box" for a single
     box that must differ from its group -- a unicorn's gold horn and pink mane
     live in the same part as its skull, and parts are the only grouping the
-    packer knows about. Either entry may be a bare hue or an (hue, sat) pair,
-    so an accent can keep its saturation against a near-white coat.
+    packer knows about. An entry may be
+
+        hue                 -- take the group's saturation, derive the value
+        (hue, sat)          -- an accent that keeps its saturation against a
+                               coat desaturated to near-white
+        (hue, sat, value)   -- pin the value too. Derived values span only
+                               v_base..v_base+v_span, which is a light band, so
+                               this is the only way to paint something dark: a
+                               foal's pupil against the white of its eye.
+
+    A key naming a box that does not exist matches nothing and silently falls
+    back to the group -- check spelling against the GROUPS box names.
     """
     v = hues.get(f"{group}.{box}", hues[group])
-    return v if isinstance(v, tuple) else (v, sat)
+    if not isinstance(v, tuple):
+        return v, sat, None
+    if len(v) == 2:
+        return v[0], v[1], None
+    return v
 
 
 def atlas_pixels(items, w, h, hues, sat=0.65, light_sat=0.35,
@@ -196,12 +210,14 @@ def atlas_pixels(items, w, h, hues, sat=0.65, light_sat=0.35,
         px[i], px[i + 1], px[i + 2], px[i + 3] = rgb[0], rgb[1], rgb[2], 1.0
 
     for it in items:
-        hue, s = hue_of(hues, it["g"], it["b"], sat)
+        hue, s, v_pin = hue_of(hues, it["g"], it["b"], sat)
         # The lighter top edge keeps its group's ratio of light_sat to sat, so
         # an accent box washing out to white is not the price of a pale coat.
         ls = light_sat if s == sat or not sat else light_sat * (s / sat)
-        # Vary value slightly per box so neighbours in a group stay separable.
-        v = v_base + v_span * ((hash(it["b"]) % 5) / 4.0)
+        # Vary value slightly per box so neighbours in a group stay separable,
+        # unless the spec pinned one. `hash` of a str is salted per process, so
+        # a derived value is not stable across runs -- only pinned ones are.
+        v = v_base + v_span * ((hash(it["b"]) % 5) / 4.0) if v_pin is None else v_pin
         base = colorsys.hsv_to_rgb(hue, s, v)
         light = colorsys.hsv_to_rgb(hue, min(1.0, ls), min(1.0, v + 0.30))
         for dy in range(it["h"]):

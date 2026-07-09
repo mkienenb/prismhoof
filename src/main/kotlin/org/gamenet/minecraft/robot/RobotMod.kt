@@ -7,6 +7,7 @@ import net.minecraft.entity.SpawnGroup
 import net.minecraft.registry.Registries
 import net.minecraft.registry.Registry
 import net.minecraft.util.Identifier
+import org.gamenet.minecraft.robot.entity.BabyUnicornEntity
 import org.gamenet.minecraft.robot.entity.RobotEntity
 import org.gamenet.minecraft.robot.entity.StickFigureEntity
 import org.gamenet.minecraft.robot.entity.UnicornEntity
@@ -43,6 +44,16 @@ object RobotMod : ModInitializer {
             .build("unicorn"),
     )
 
+    // The foal's horn tip reaches 1.75 blocks, so it overhangs this hitbox by
+    // more than the adult's does. That is what a big head on a small body costs.
+    val BABY_UNICORN: EntityType<BabyUnicornEntity> = Registry.register(
+        Registries.ENTITY_TYPE,
+        Identifier.of(MOD_ID, "baby_unicorn"),
+        EntityType.Builder.create(::BabyUnicornEntity, SpawnGroup.CREATURE)
+            .dimensions(0.7f, 1.0f)
+            .build("baby_unicorn"),
+    )
+
     override fun onInitialize() {
         FabricDefaultAttributeRegistry.register(ROBOT, RobotEntity.createRobotAttributes())
         FabricDefaultAttributeRegistry.register(
@@ -50,6 +61,9 @@ object RobotMod : ModInitializer {
         )
         FabricDefaultAttributeRegistry.register(
             UNICORN, UnicornEntity.createUnicornAttributes(),
+        )
+        FabricDefaultAttributeRegistry.register(
+            BABY_UNICORN, BabyUnicornEntity.createBabyUnicornAttributes(),
         )
         logger.info("Robot initialized")
     }

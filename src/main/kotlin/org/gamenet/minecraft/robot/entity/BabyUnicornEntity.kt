@@ -1,0 +1,56 @@
+package org.gamenet.minecraft.robot.entity
+
+import net.minecraft.entity.EntityType
+import net.minecraft.entity.ai.goal.LookAroundGoal
+import net.minecraft.entity.ai.goal.LookAtEntityGoal
+import net.minecraft.entity.ai.goal.SwimGoal
+import net.minecraft.entity.ai.goal.WanderAroundFarGoal
+import net.minecraft.entity.attribute.DefaultAttributeContainer
+import net.minecraft.entity.attribute.EntityAttributes
+import net.minecraft.entity.mob.MobEntity
+import net.minecraft.entity.player.PlayerEntity
+import net.minecraft.world.World
+
+/**
+ * A foal. Its own entity type rather than an `isBaby()` flag on [UnicornEntity]:
+ * that flag lives on PassiveEntity, and the unicorn is a PathAwareEntity with no
+ * breeding or growth to hang it off. Summon it directly.
+ */
+class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
+    HornedEntity(type, world, HORN) {
+
+    override fun initGoals() {
+        goalSelector.add(0, SwimGoal(this))
+        // Quicker and more curious than the adult: it wanders faster and notices
+        // players from further off.
+        goalSelector.add(1, WanderAroundFarGoal(this, 1.4))
+        goalSelector.add(2, LookAtEntityGoal(this, PlayerEntity::class.java, 12.0f))
+        goalSelector.add(3, LookAroundGoal(this))
+    }
+
+    companion object {
+        // BabyUnicornModel's head pivot is (0, 10, -5); its horn_nub cuboid centres
+        // on (0, -13, -5) from there. See HornedEntity.Horn for the unit conversion.
+        private val HORN = Horn(
+            neckUp = 0.875,         // (24 - 10) / 16
+            neckForward = 0.3125,   // 5 / 16, along the facing
+            hornUp = 0.8125,        // 13 / 16, above the head pivot
+            hornForward = 0.3125,   // 5 / 16, ahead of the head pivot
+            // A quarter of the adult's sparkle rate: it averages 48 ticks between
+            // motes -- one every 2.4s -- against the adult's 12. The shell is
+            // tighter and the motes smaller too; the horn is a 4px nub, and the
+            // adult's numbers around it read as a cloud with a foal inside.
+            minTicks = 32,
+            jitterTicks = 32,
+            inner = 0.07,
+            outer = 0.16,
+            dustScale = 0.55f,
+        )
+
+        // Fragile and quick, which is what being small buys you.
+        fun createBabyUnicornAttributes(): DefaultAttributeContainer.Builder =
+            MobEntity.createMobAttributes()
+                .add(EntityAttributes.GENERIC_MAX_HEALTH, 8.0)
+                .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.42)
+    }
+}
