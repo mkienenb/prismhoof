@@ -9,5 +9,8 @@ run/
 # Python
 __pycache__/
 
+# Blender auto-backups
+*.blend1
+
 #agent files
 agent-session-retrospectives/
