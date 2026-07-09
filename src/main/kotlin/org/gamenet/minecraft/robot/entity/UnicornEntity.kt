@@ -16,11 +16,14 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
 
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))
+        // Above the wander and look goals: while a rainbow runs it must hold the
+        // MOVE and LOOK controls, or the anchors drift and the arc shears.
+        goalSelector.add(1, RainbowPoseGoal(this))
         // Wanders faster than the bipeds do -- the trot in UnicornModel.setAngles
         // is scaled by limbDistance, so a slow amble barely animates.
-        goalSelector.add(1, WanderAroundFarGoal(this, 1.2))
-        goalSelector.add(2, LookAtEntityGoal(this, PlayerEntity::class.java, 10.0f))
-        goalSelector.add(3, LookAroundGoal(this))
+        goalSelector.add(2, WanderAroundFarGoal(this, 1.2))
+        goalSelector.add(3, LookAtEntityGoal(this, PlayerEntity::class.java, 10.0f))
+        goalSelector.add(4, LookAroundGoal(this))
     }
 
     companion object {

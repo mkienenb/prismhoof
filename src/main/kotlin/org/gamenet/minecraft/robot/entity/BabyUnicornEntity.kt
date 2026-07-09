@@ -21,11 +21,13 @@ class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
 
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))
+        // See UnicornEntity: above wander and look, so the pose holds the anchors.
+        goalSelector.add(1, RainbowPoseGoal(this))
         // Quicker and more curious than the adult: it wanders faster and notices
         // players from further off.
-        goalSelector.add(1, WanderAroundFarGoal(this, 1.4))
-        goalSelector.add(2, LookAtEntityGoal(this, PlayerEntity::class.java, 12.0f))
-        goalSelector.add(3, LookAroundGoal(this))
+        goalSelector.add(2, WanderAroundFarGoal(this, 1.4))
+        goalSelector.add(3, LookAtEntityGoal(this, PlayerEntity::class.java, 12.0f))
+        goalSelector.add(4, LookAroundGoal(this))
     }
 
     companion object {

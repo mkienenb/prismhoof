@@ -1,6 +1,9 @@
 package org.gamenet.minecraft.robot.entity
 
 import net.minecraft.entity.EntityType
+import net.minecraft.entity.data.DataTracker
+import net.minecraft.entity.data.TrackedData
+import net.minecraft.entity.data.TrackedDataHandlerRegistry
 import net.minecraft.entity.mob.PathAwareEntity
 import net.minecraft.particle.DustParticleEffect
 import net.minecraft.particle.ParticleEffect
@@ -53,9 +56,50 @@ abstract class HornedEntity(
     /** Client-side only; counts down to the next sparkle. */
     private var sparkleCooldown = 0
 
+    /** Server-side only; ticks left before this entity may pair again. */
+    internal var pairCooldown = 0
+
+    /**
+     * The partner's entity id while a rainbow is running, or -1.
+     *
+     * All three of these are tracked rather than plain fields because the client
+     * needs every one of them: the partner to find the arc's far anchor, the style
+     * to know what to draw, and the countdown to fade the arc in and out. The
+     * server owns them; nothing writes them client-side.
+     */
+    internal var partnerId: Int
+        get() = dataTracker.get(PARTNER_ID)
+        set(value) = dataTracker.set(PARTNER_ID, value)
+
+    /** Which of the three arc styles this activation drew. See RainbowPairing. */
+    internal var rainbowStyle: Int
+        get() = dataTracker.get(RAINBOW_STYLE)
+        set(value) = dataTracker.set(RAINBOW_STYLE, value)
+
+    /** Ticks left in the pose, counting down from RainbowPairing.DURATION_TICKS. */
+    internal var poseTicks: Int
+        get() = dataTracker.get(POSE_TICKS)
+        set(value) = dataTracker.set(POSE_TICKS, value)
+
+    val isPosing: Boolean get() = poseTicks > 0
+
+    /** The other end of the arc, on whichever side is asking. Null once it unloads. */
+    fun partner(): HornedEntity? {
+        val id = partnerId
+        if (id < 0) return null
+        return world.getEntityById(id) as? HornedEntity
+    }
+
+    override fun initDataTracker(builder: DataTracker.Builder) {
+        super.initDataTracker(builder)
+        builder.add(PARTNER_ID, -1)
+        builder.add(RAINBOW_STYLE, 0)
+        builder.add(POSE_TICKS, 0)
+    }
+
     override fun tick() {
         super.tick()
-        if (world.isClient) spawnHornSparkles()
+        if (world.isClient) spawnHornSparkles() else RainbowPairing.serverTick(this)
     }
 
     /**
@@ -141,5 +185,17 @@ abstract class HornedEntity(
             (rgb and 0xFF) / 255.0f,
         )
         return DustParticleEffect(color, horn.dustScale)
+    }
+
+    private companion object {
+        // Registered against HornedEntity, not the concrete subclasses: the tracker
+        // walks the class hierarchy, so one registration serves every horned mob and
+        // a mixed adult/foal pair reads the same ids on both ends.
+        val PARTNER_ID: TrackedData<Int> =
+            DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
+        val RAINBOW_STYLE: TrackedData<Int> =
+            DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
+        val POSE_TICKS: TrackedData<Int> =
+            DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
     }
 }
