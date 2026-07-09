@@ -166,6 +166,19 @@ def emit(groups, spec):
             "boxes": len(items), "overlaps": overlaps, "out_of_bounds": oob}
 
 
+def hue_of(hues, group, box, sat):
+    """Resolve a box's (hue, sat).
+
+    `hues` is keyed by group name, and optionally by "group.box" for a single
+    box that must differ from its group -- a unicorn's gold horn and pink mane
+    live in the same part as its skull, and parts are the only grouping the
+    packer knows about. Either entry may be a bare hue or an (hue, sat) pair,
+    so an accent can keep its saturation against a near-white coat.
+    """
+    v = hues.get(f"{group}.{box}", hues[group])
+    return v if isinstance(v, tuple) else (v, sat)
+
+
 def atlas_pixels(items, w, h, hues, sat=0.65, light_sat=0.35,
                  v_base=0.55, v_span=0.30):
     """Flat per-group placeholder colours, lighter top edge, as an RGBA list.
@@ -183,11 +196,14 @@ def atlas_pixels(items, w, h, hues, sat=0.65, light_sat=0.35,
         px[i], px[i + 1], px[i + 2], px[i + 3] = rgb[0], rgb[1], rgb[2], 1.0
 
     for it in items:
-        hue = hues[it["g"]]
+        hue, s = hue_of(hues, it["g"], it["b"], sat)
+        # The lighter top edge keeps its group's ratio of light_sat to sat, so
+        # an accent box washing out to white is not the price of a pale coat.
+        ls = light_sat if s == sat or not sat else light_sat * (s / sat)
         # Vary value slightly per box so neighbours in a group stay separable.
         v = v_base + v_span * ((hash(it["b"]) % 5) / 4.0)
-        base = colorsys.hsv_to_rgb(hue, sat, v)
-        light = colorsys.hsv_to_rgb(hue, light_sat, min(1.0, v + 0.30))
+        base = colorsys.hsv_to_rgb(hue, s, v)
+        light = colorsys.hsv_to_rgb(hue, min(1.0, ls), min(1.0, v + 0.30))
         for dy in range(it["h"]):
             for dx in range(it["w"]):
                 put(it["u"] + dx, it["v"] + dy, light if dy == 0 else base)

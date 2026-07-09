@@ -19,7 +19,7 @@ sys.path.insert(0, MODELS)
 
 import modelgen  # noqa: E402
 
-SPECS = ["gen_model.py", "gen_stick_model.py"]
+SPECS = ["gen_model.py", "gen_stick_model.py", "gen_unicorn_model.py"]
 
 
 def load(path):

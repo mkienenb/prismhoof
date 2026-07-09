@@ -1,4 +1,5 @@
 {
   "entity.robot.robot": "Robot",
-  "entity.robot.stick_figure": "Stick Figure"
+  "entity.robot.stick_figure": "Stick Figure",
+  "entity.robot.unicorn": "Unicorn"
 }

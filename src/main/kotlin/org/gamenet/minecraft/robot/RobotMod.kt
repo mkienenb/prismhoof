@@ -9,6 +9,7 @@ import net.minecraft.registry.Registry
 import net.minecraft.util.Identifier
 import org.gamenet.minecraft.robot.entity.RobotEntity
 import org.gamenet.minecraft.robot.entity.StickFigureEntity
+import org.gamenet.minecraft.robot.entity.UnicornEntity
 import org.slf4j.LoggerFactory
 
 object RobotMod : ModInitializer {
@@ -32,10 +33,23 @@ object RobotMod : ModInitializer {
             .build("stick_figure"),
     )
 
+    // Taller and much longer than the bipeds. The horn overhangs the hitbox,
+    // as a horse's head does in vanilla.
+    val UNICORN: EntityType<UnicornEntity> = Registry.register(
+        Registries.ENTITY_TYPE,
+        Identifier.of(MOD_ID, "unicorn"),
+        EntityType.Builder.create(::UnicornEntity, SpawnGroup.CREATURE)
+            .dimensions(1.4f, 1.6f)
+            .build("unicorn"),
+    )
+
     override fun onInitialize() {
         FabricDefaultAttributeRegistry.register(ROBOT, RobotEntity.createRobotAttributes())
         FabricDefaultAttributeRegistry.register(
             STICK_FIGURE, StickFigureEntity.createStickFigureAttributes(),
+        )
+        FabricDefaultAttributeRegistry.register(
+            UNICORN, UnicornEntity.createUnicornAttributes(),
         )
         logger.info("Robot initialized")
     }
