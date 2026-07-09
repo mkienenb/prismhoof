@@ -14,3 +14,6 @@ __pycache__/
 
 #agent files
 agent-session-retrospectives/
+
+# Intellij
+.idea/
