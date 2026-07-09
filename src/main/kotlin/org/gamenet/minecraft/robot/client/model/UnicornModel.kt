@@ -8,16 +8,16 @@ import net.minecraft.client.model.ModelTransform
 import net.minecraft.client.model.TexturedModelData
 import net.minecraft.client.render.entity.model.EntityModelLayer
 import net.minecraft.client.render.entity.model.SinglePartEntityModel
-import net.minecraft.entity.Entity
 import net.minecraft.util.Identifier
 import net.minecraft.util.math.MathHelper
+import org.gamenet.minecraft.robot.entity.HornedEntity
 
 /**
  * Generated from models/unicorn.blend (previewed) and the box spec. Do not hand-edit box coordinates;
  * regenerate with models/gen_unicorn_model.py. Texture: 128x64
  * (packed rows use 51px of 64px).
  */
-class UnicornModel<T : Entity>(private val root: ModelPart) :
+class UnicornModel<T : HornedEntity>(private val root: ModelPart) :
     SinglePartEntityModel<T>() {
 
     private val body = root.getChild("body")
@@ -70,6 +70,23 @@ class UnicornModel<T : Entity>(private val root: ModelPart) :
         head.pitch += idle * 0.18f
         head.roll = idle * 0.05f
         body.roll = idle * 0.01f
+
+        // Rearing, while a rainbow runs. The renderer swings the whole model about
+        // the feet -- head, tail and legs all hang off root rather than off body, so
+        // there is no single part here that could do it. What is left is the legs:
+        // front ones would otherwise point straight out ahead of the chest, so
+        // counter-rotate them most of the way back down, staggered so the pair does
+        // not read as one welded limb. The tail drops clear of the ground the barrel
+        // is now leaning over.
+        val rear = entity.rearAmount(1.0f)
+        if (rear > 0.0f) {
+            val rearRad = rear * REAR_MAX_RAD
+            legFrontLeft.pitch = rearRad * FRONT_LEG_TUCK
+            legFrontRight.pitch = rearRad * (FRONT_LEG_TUCK - FRONT_LEG_STAGGER)
+            legBackLeft.pitch = rearRad * BACK_LEG_BEND
+            legBackRight.pitch = rearRad * BACK_LEG_BEND
+            tail.pitch = TAIL_LIFT - rearRad * TAIL_DROP
+        }
     }
 
     companion object {
@@ -78,6 +95,14 @@ class UnicornModel<T : Entity>(private val root: ModelPart) :
         const val NECK_Y = 3.0f  // the withers; head.rp.y
         const val TAIL_Y = 3.0f  // the dock; tail.rp.y
         const val TAIL_LIFT = 0.15f  // carried a little away from the croup
+
+        // 40 deg, matching HornedEntity.REAR_MAX_DEGREES. Duplicated because a
+        // const val cannot compute a conversion, and nothing links the two.
+        const val REAR_MAX_RAD = 0.6981f
+        const val FRONT_LEG_TUCK = 0.55f  // of the rear angle, folded back under
+        const val FRONT_LEG_STAGGER = 0.18f  // so the forelegs are not welded
+        const val BACK_LEG_BEND = 0.15f  // hocks give a little under the load
+        const val TAIL_DROP = 0.45f
 
         val LAYER: EntityModelLayer =
             EntityModelLayer(Identifier.of("robot", "unicorn"), "main")

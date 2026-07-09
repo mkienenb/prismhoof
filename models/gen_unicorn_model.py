@@ -190,6 +190,23 @@ SET_ANGLES = [
     "head.pitch += idle * 0.18f",
     "head.roll = idle * 0.05f",
     "body.roll = idle * 0.01f",
+    "",
+    "// Rearing, while a rainbow runs. The renderer swings the whole model about",
+    "// the feet -- head, tail and legs all hang off root rather than off body, so",
+    "// there is no single part here that could do it. What is left is the legs:",
+    "// front ones would otherwise point straight out ahead of the chest, so",
+    "// counter-rotate them most of the way back down, staggered so the pair does",
+    "// not read as one welded limb. The tail drops clear of the ground the barrel",
+    "// is now leaning over.",
+    "val rear = entity.rearAmount(1.0f)",
+    "if (rear > 0.0f) {",
+    "    val rearRad = rear * REAR_MAX_RAD",
+    "    legFrontLeft.pitch = rearRad * FRONT_LEG_TUCK",
+    "    legFrontRight.pitch = rearRad * (FRONT_LEG_TUCK - FRONT_LEG_STAGGER)",
+    "    legBackLeft.pitch = rearRad * BACK_LEG_BEND",
+    "    legBackRight.pitch = rearRad * BACK_LEG_BEND",
+    "    tail.pitch = TAIL_LIFT - rearRad * TAIL_DROP",
+    "}",
 ]
 
 CONSTS = [
@@ -198,6 +215,14 @@ CONSTS = [
     f"const val NECK_Y = {NECK_Y}f  // the withers; head.rp.y",
     f"const val TAIL_Y = {TAIL_Y}f  // the dock; tail.rp.y",
     "const val TAIL_LIFT = 0.15f  // carried a little away from the croup",
+    "",
+    "// 40 deg, matching HornedEntity.REAR_MAX_DEGREES. Duplicated because a",
+    "// const val cannot compute a conversion, and nothing links the two.",
+    "const val REAR_MAX_RAD = 0.6981f",
+    "const val FRONT_LEG_TUCK = 0.55f  // of the rear angle, folded back under",
+    "const val FRONT_LEG_STAGGER = 0.18f  // so the forelegs are not welded",
+    "const val BACK_LEG_BEND = 0.15f  // hocks give a little under the load",
+    "const val TAIL_DROP = 0.45f",
 ]
 
 SPEC = {
@@ -205,6 +230,8 @@ SPEC = {
     "class_name": "UnicornModel",
     "mod_id": "robot",
     "layer_path": "unicorn",
+    # setAngles asks the entity how far into its rear it is.
+    "entity_bound": "org.gamenet.minecraft.robot.entity.HornedEntity",
     "source": "models/unicorn.blend (previewed) and the box spec",
     "script": "models/gen_unicorn_model.py",
     "tex_w": TEX_W,

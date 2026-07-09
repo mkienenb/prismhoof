@@ -8,16 +8,16 @@ import net.minecraft.client.model.ModelTransform
 import net.minecraft.client.model.TexturedModelData
 import net.minecraft.client.render.entity.model.EntityModelLayer
 import net.minecraft.client.render.entity.model.SinglePartEntityModel
-import net.minecraft.entity.Entity
 import net.minecraft.util.Identifier
 import net.minecraft.util.math.MathHelper
+import org.gamenet.minecraft.robot.entity.HornedEntity
 
 /**
  * Generated from models/baby_unicorn.blend (previewed) and the box spec. Do not hand-edit box coordinates;
  * regenerate with models/gen_baby_unicorn_model.py. Texture: 64x64
  * (packed rows use 59px of 64px).
  */
-class BabyUnicornModel<T : Entity>(private val root: ModelPart) :
+class BabyUnicornModel<T : HornedEntity>(private val root: ModelPart) :
     SinglePartEntityModel<T>() {
 
     private val body = root.getChild("body")
@@ -78,6 +78,22 @@ class BabyUnicornModel<T : Entity>(private val root: ModelPart) :
         head.yaw += MathHelper.cos(animationProgress * 0.07f) * 0.22f * idle
         head.roll = MathHelper.cos(animationProgress * 0.09f) * 0.10f * idle
         body.roll += MathHelper.cos(animationProgress * 0.05f) * 0.02f * idle
+
+        // Rearing, while a rainbow runs. See UnicornModel: the renderer swings the
+        // whole model about the feet, and only the legs and tail are left to pose.
+        // The foal tucks its forelegs harder than the adult does -- short limbs
+        // fold up tighter -- and it has no idle fidget to fight while it holds the
+        // pose, so the block lands last and overwrites both.
+        val rear = entity.rearAmount(1.0f)
+        if (rear > 0.0f) {
+            val rearRad = rear * REAR_MAX_RAD
+            legFrontLeft.pitch = rearRad * FRONT_LEG_TUCK
+            legFrontRight.pitch = rearRad * (FRONT_LEG_TUCK - FRONT_LEG_STAGGER)
+            legBackLeft.pitch = rearRad * BACK_LEG_BEND
+            legBackRight.pitch = rearRad * BACK_LEG_BEND
+            tail.pitch = TAIL_LIFT - rearRad * TAIL_DROP
+            head.roll = 0.0f
+        }
     }
 
     companion object {
@@ -86,6 +102,14 @@ class BabyUnicornModel<T : Entity>(private val root: ModelPart) :
         const val NECK_Y = 10.0f  // the withers; head.rp.y
         const val TAIL_Y = 10.0f  // the dock; tail.rp.y
         const val TAIL_LIFT = 0.35f  // flagged high, as foals carry it
+
+        // 40 deg, matching HornedEntity.REAR_MAX_DEGREES. Duplicated because a
+        // const val cannot compute a conversion, and nothing links the two.
+        const val REAR_MAX_RAD = 0.6981f
+        const val FRONT_LEG_TUCK = 0.72f  // tighter than the adult's 0.55
+        const val FRONT_LEG_STAGGER = 0.24f  // so the forelegs are not welded
+        const val BACK_LEG_BEND = 0.20f  // hocks give a little under the load
+        const val TAIL_DROP = 0.30f  // less to drop; it is already flagged high
 
         val LAYER: EntityModelLayer =
             EntityModelLayer(Identifier.of("robot", "baby_unicorn"), "main")

@@ -89,18 +89,27 @@ def render_kotlin(groups, spec, items, tex_h, used_h):
     A("import net.minecraft.client.model.ModelPartBuilder")
     A("import net.minecraft.client.model.ModelTransform")
     A("import net.minecraft.client.model.TexturedModelData")
+    # setAngles can only read entity state that the generic bound admits. Models
+    # whose animation is driven purely by the stock limbAngle/headYaw arguments
+    # leave this at Entity; the horned ones narrow it so they can ask about the
+    # rearing pose. Imports stay sorted, so a non-vanilla bound lands last.
+    bound = spec.get("entity_bound", "net.minecraft.entity.Entity")
     A("import net.minecraft.client.render.entity.model.EntityModelLayer")
     A("import net.minecraft.client.render.entity.model.SinglePartEntityModel")
-    A("import net.minecraft.entity.Entity")
+    if bound.startswith("net.minecraft."):
+        A(f"import {bound}")
     A("import net.minecraft.util.Identifier")
     A("import net.minecraft.util.math.MathHelper")
+    if not bound.startswith("net.minecraft."):
+        A(f"import {bound}")
     A("")
     A("/**")
     A(f" * Generated from {spec['source']}. Do not hand-edit box coordinates;")
     A(f" * regenerate with {spec['script']}. Texture: {spec['tex_w']}x{tex_h}")
     A(" * (packed rows use {}px of {}px).".format(used_h, tex_h))
     A(" */")
-    A(f"class {spec['class_name']}<T : Entity>(private val root: ModelPart) :")
+    A(f"class {spec['class_name']}<T : {bound.rsplit('.', 1)[1]}>"
+      "(private val root: ModelPart) :")
     A("    SinglePartEntityModel<T>() {")
     A("")
     for g in groups:

@@ -237,6 +237,22 @@ SET_ANGLES = [
     "head.yaw += MathHelper.cos(animationProgress * 0.07f) * 0.22f * idle",
     "head.roll = MathHelper.cos(animationProgress * 0.09f) * 0.10f * idle",
     "body.roll += MathHelper.cos(animationProgress * 0.05f) * 0.02f * idle",
+    "",
+    "// Rearing, while a rainbow runs. See UnicornModel: the renderer swings the",
+    "// whole model about the feet, and only the legs and tail are left to pose.",
+    "// The foal tucks its forelegs harder than the adult does -- short limbs",
+    "// fold up tighter -- and it has no idle fidget to fight while it holds the",
+    "// pose, so the block lands last and overwrites both.",
+    "val rear = entity.rearAmount(1.0f)",
+    "if (rear > 0.0f) {",
+    "    val rearRad = rear * REAR_MAX_RAD",
+    "    legFrontLeft.pitch = rearRad * FRONT_LEG_TUCK",
+    "    legFrontRight.pitch = rearRad * (FRONT_LEG_TUCK - FRONT_LEG_STAGGER)",
+    "    legBackLeft.pitch = rearRad * BACK_LEG_BEND",
+    "    legBackRight.pitch = rearRad * BACK_LEG_BEND",
+    "    tail.pitch = TAIL_LIFT - rearRad * TAIL_DROP",
+    "    head.roll = 0.0f",
+    "}",
 ]
 
 CONSTS = [
@@ -245,6 +261,14 @@ CONSTS = [
     f"const val NECK_Y = {NECK_Y}f  // the withers; head.rp.y",
     f"const val TAIL_Y = {TAIL_Y}f  // the dock; tail.rp.y",
     "const val TAIL_LIFT = 0.35f  // flagged high, as foals carry it",
+    "",
+    "// 40 deg, matching HornedEntity.REAR_MAX_DEGREES. Duplicated because a",
+    "// const val cannot compute a conversion, and nothing links the two.",
+    "const val REAR_MAX_RAD = 0.6981f",
+    "const val FRONT_LEG_TUCK = 0.72f  // tighter than the adult's 0.55",
+    "const val FRONT_LEG_STAGGER = 0.24f  // so the forelegs are not welded",
+    "const val BACK_LEG_BEND = 0.20f  // hocks give a little under the load",
+    "const val TAIL_DROP = 0.30f  // less to drop; it is already flagged high",
 ]
 
 SPEC = {
@@ -252,6 +276,8 @@ SPEC = {
     "class_name": "BabyUnicornModel",
     "mod_id": "robot",
     "layer_path": "baby_unicorn",
+    # setAngles asks the entity how far into its rear it is.
+    "entity_bound": "org.gamenet.minecraft.robot.entity.HornedEntity",
     "source": "models/baby_unicorn.blend (previewed) and the box spec",
     "script": "models/gen_baby_unicorn_model.py",
     "tex_w": TEX_W,

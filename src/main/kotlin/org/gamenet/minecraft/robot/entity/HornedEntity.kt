@@ -103,6 +103,25 @@ abstract class HornedEntity(
     }
 
     /**
+     * How far into the rear this entity is, 0 to 1, eased at both ends.
+     *
+     * Read by the renderer to swing the model, by the generated `setAngles` to tuck
+     * the front legs, and by [hornTip] to carry the horn along with them. Those three
+     * must agree or the arc will anchor somewhere the horn is not.
+     */
+    fun rearAmount(tickDelta: Float): Float {
+        val remaining = poseTicks - tickDelta
+        if (remaining <= 0.0f) return 0.0f
+        val elapsed = RainbowPairing.DURATION_TICKS - remaining
+        val ramp = MathHelper.clamp(
+            minOf(elapsed, remaining) / REAR_RAMP_TICKS, 0.0f, 1.0f,
+        )
+        // Smoothstep: rearing up and settling back down both want to start and end
+        // at zero velocity, or the unicorn snaps into the pose.
+        return ramp * ramp * (3.0f - 2.0f * ramp)
+    }
+
+    /**
      * Where this entity's horn tip sits in world space.
      *
      * [tickDelta] interpolates position and rotation between the previous tick and
@@ -133,11 +152,44 @@ abstract class HornedEntity(
         val forward = horn.hornForward * cosP + horn.hornUp * sinP
         val up = horn.hornUp * cosP - horn.hornForward * sinP
 
-        return Vec3d(
+        val tip = Vec3d(
             baseX - MathHelper.sin(headRad) * forward,
             baseY + up,
             baseZ + MathHelper.cos(headRad) * forward,
         )
+
+        // Rearing rotates the whole model about the feet, and carries the horn with
+        // it -- a 40 degree rear moves an adult's tip by most of a block. The
+        // renderer does this with a matrix it never shares, so redo it here.
+        val rear = rearAmount(tickDelta)
+        if (rear == 0.0f) return tip
+        return rearRotate(tip, Vec3d(px, py, pz), bodyRad, rear * REAR_MAX_RADIANS)
+    }
+
+    /**
+     * Swing [point] up and back about the entity's lateral axis, as a rear does.
+     *
+     * The pivot is the entity's position, which sits at its feet -- a real rear
+     * turns about the hind hooves. The axis is the body's lateral, so this rotates
+     * in the plane the unicorn is facing along and not in some world-aligned one.
+     *
+     * The sign is the trap. Here the lateral axis is `(cos yaw, 0, sin yaw)`, whose
+     * cross product with the forward vector points *down*, so a positive rotation
+     * about it drops the nose. Negate to rear. The renderer's matrix runs in a frame
+     * where local +Z is backward and the equivalent rotation is positive. Two
+     * frames, two signs, one pose; get either wrong and the horn sparkles detach
+     * from the horn, which is what makes them a usable tell-tale.
+     */
+    private fun rearRotate(point: Vec3d, pivot: Vec3d, bodyRad: Float, angle: Float): Vec3d {
+        val axis = Vec3d(MathHelper.cos(bodyRad).toDouble(), 0.0, MathHelper.sin(bodyRad).toDouble())
+        val d = point.subtract(pivot)
+        val cos = MathHelper.cos(-angle).toDouble()
+        val sin = MathHelper.sin(-angle).toDouble()
+        // Rodrigues: d cos + (axis x d) sin + axis (axis . d)(1 - cos).
+        val rotated = d.multiply(cos)
+            .add(axis.crossProduct(d).multiply(sin))
+            .add(axis.multiply(axis.dotProduct(d) * (1.0 - cos)))
+        return pivot.add(rotated)
     }
 
     private fun spawnHornSparkles() {
@@ -187,15 +239,27 @@ abstract class HornedEntity(
         return DustParticleEffect(color, horn.dustScale)
     }
 
-    private companion object {
+    companion object {
+        /**
+         * How far back a rearing unicorn leans, and how long it takes to get there.
+         *
+         * The generated models carry this angle again as a radian constant, because
+         * `setAngles` tucks the front legs against it and `const val` cannot compute.
+         * Change it here and in `models/gen_*_model.py`, or the legs will tuck for a
+         * rear the body is no longer doing. Nothing links them.
+         */
+        const val REAR_MAX_DEGREES = 40.0f
+        const val REAR_MAX_RADIANS = 0.6981317f
+        const val REAR_RAMP_TICKS = 20.0f
+
         // Registered against HornedEntity, not the concrete subclasses: the tracker
         // walks the class hierarchy, so one registration serves every horned mob and
         // a mixed adult/foal pair reads the same ids on both ends.
-        val PARTNER_ID: TrackedData<Int> =
+        private val PARTNER_ID: TrackedData<Int> =
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
-        val RAINBOW_STYLE: TrackedData<Int> =
+        private val RAINBOW_STYLE: TrackedData<Int> =
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
-        val POSE_TICKS: TrackedData<Int> =
+        private val POSE_TICKS: TrackedData<Int> =
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
     }
 }
