@@ -10,6 +10,9 @@ they can be compared side by side.
 Settled before writing any code; recorded here because several of them are load
 bearing and not obvious from the diff.
 
+> **Status: all six phases built and committed.** Everything below is as-built
+> except where marked. Nothing has been seen in game; see *Verifying* at the end.
+
 **Three render styles, cycled.** Particle motes, then a textured ribbon, then
 both, in rotation. The cycle counter lives on the **server** and the chosen
 style is synced to clients. Choosing it client-side would let two players
@@ -141,23 +144,45 @@ Changed:
   `RainbowPoseGoal`.
 - `models/gen_unicorn_model.py`, `models/gen_baby_unicorn_model.py` — front-leg
   rear pose in `setAngles`; generic bound to `HornedEntity`. Regenerate both.
+- `models/modelgen.py` — an `entity_bound` spec key, so narrowing the generic is a
+  generator change and not a hand-edit of generated source.
 - `client/render/UnicornEntityRenderer.kt`,
-  `client/render/BabyUnicornEntityRenderer.kt` — `setupTransforms` rear rotation;
-  attach the ribbon feature renderer.
-- `client/RobotModClient.kt` — register the rainbow `RenderLayer`.
+  `client/render/BabyUnicornEntityRenderer.kt` — reparented onto a shared
+  `HornedEntityRenderer` that carries the rear rotation.
+- `client/RobotModClient.kt` — register the ribbon renderer.
 
 New:
 
 - `entity/RainbowPairing.kt` — trigger constants, candidate scan, pair activation,
   global style counter.
 - `entity/RainbowPoseGoal.kt`
-- `client/render/RainbowArc.kt` — the shared catenary between two tips. One
-  source of geometry; all three styles consume it.
-- `client/render/RainbowFeatureRenderer.kt` — styles 1 and 2.
-- `assets/robot/textures/entity/rainbow.png` — gradient for the ribbon.
+- `entity/RainbowArc.kt` — the shared curve between two tips, and the hue along it.
+  One source of geometry; all three styles consume it.
+- `client/render/HornedEntityRenderer.kt` — the rear rotation, shared by both
+  unicorn renderers.
+- `client/render/RainbowRibbonRenderer.kt` — styles 1 and 2.
+- `models/gen_rainbow_texture.py` → `assets/robot/textures/entity/rainbow.png`.
 
 Motes (style 0) spawn from `HornedEntity.tick()` on the client, alongside the
 existing sparkle code, sampling `RainbowArc`.
+
+Three things the plan got wrong, corrected as built:
+
+**The arc bows upward.** This document called it a sagging catenary throughout. A
+rainbow is not a hanging rope. `RainbowArc.point` uses `4t(1-t)`, which peaks at 1
+halfway along and vanishes at both ends, so the curve leaves each horn tip exactly
+and crowns at 0.32 of the span.
+
+**The ribbon is not a `FeatureRenderer`.** A feature renderer runs inside the
+model's matrix stack — y pointing down, x mirrored, the rearing rotation already
+applied — so world-space arc points would have to be dragged back through all of
+it. `WorldRenderEvents.AFTER_ENTITIES` gives a world-space stack where the only
+transform is a translation by the camera. It is also the honest home for a thing
+that spans two entities and belongs to neither one's renderer.
+
+**`RainbowArc` lives in `entity/`, not `client/render/`.** The mote spawner is in
+`HornedEntity`, which is common code; the arc is pure maths over `Vec3d` and can
+sit below both, rather than have common reach up into client.
 
 ## Phases
 
@@ -178,22 +203,45 @@ that the thing needing visual verification is small and isolated each time.
    sparkle halo is already known-good and will visibly detach if the rotation is
    wrong.
 4. **Style 0, motes.** `RainbowArc` plus particle sampling.
-5. **Style 1, ribbon.** `RenderLayer`, texture, feature renderer, lower-id
+5. **Style 1, ribbon.** `RenderLayer`, texture, world render event, lower-id
    ownership.
-6. **Style 2 and the cycle.** Style 2 is the union of 4 and 5. Confirm three
-   consecutive activations produce three different styles.
+6. **Style 2 and the cycle.** Style 2 is the union of 4 and 5, and fell out for
+   free: the motes run when the style is not `RIBBON`, the ribbon when it is not
+   `MOTES`. Confirm three consecutive activations produce three different styles.
 
 Phase 3 is the one to expect trouble in. The rear rotation exists in two places —
 the renderer's matrix stack and `hornTip`'s trigonometry — and they must agree.
 The sparkle halo is the tell-tale.
 
+## Verifying
+
+Nothing here has been seen in game. `compileKotlin` passes, which pins the Yarn
+names and says nothing about whether any of it looks right. The list below is what
+a `runClient` session is for. To force the effect, set `ACTIVATION_CHANCE` to 1.0f
+and `COOLDOWN_TICKS` to 0 in `RainbowPairing`, then summon two unicorns about ten
+blocks apart and face them at each other.
+
+- **The horn sparkles while reared.** The single most informative check, and the
+  reason phase 3 came before any rainbow. The halo is known-good and already tracks
+  the tip, so if the renderer's rear rotation and `hornTip`'s disagree in sign or
+  magnitude, the sparkle cloud visibly detaches from the horn the moment a unicorn
+  rears. If it stays glued, both rotations are right and the arc's anchors are too.
+- **The rear angle**, guessed at 40 degrees. Too far and the barrel clips the ground
+  behind; too little and it reads as a stumble.
+- **Mote density**, one per four blocks of arc per tick. Whether that reads as a
+  rainbow at both 8 and 24 blocks.
+- **Ribbon winding.** Every quad is emitted twice, so it should be visible from all
+  sides. If it is visible from only one, the double-winding is not doing what I
+  think it is.
+- **Whether an emissive band over 48 segments reads as a rainbow or as a
+  fluorescent tube.** `HALF_WIDTH` and the layer choice are the dials.
+
 ## Open questions
 
-- The 24-block upper bound assumes both entities are inside every relevant
-  client's tracking range. Confirm the actual range against the `EntityType`
-  builder rather than trusting the number.
-- The rear angle is guessed at 40 degrees. It wants a look in game; too far and
-  the barrel clips the ground behind, too little and it reads as a stumble.
-- Whether motes are dense enough to read as a rainbow at 8 blocks, or whether the
-  particle count needs to scale with arc length. Deliberately left to phase 4
-  rather than guessed at now.
+- ~~Whether 24 blocks is inside entity tracking range.~~ Resolved: no
+  `maxTrackingRange` is set on any of these types, so they take the builder default
+  of 5 chunks — 80 blocks. 24 is comfortably inside it.
+- The `styleCounter` is a field on a Kotlin `object`, so it lives as long as the
+  JVM rather than as long as the world. Reloading a save continues the cycle
+  instead of restarting it. That is probably what you want while comparing, and
+  wrong if the effect ever ships.
