@@ -58,33 +58,53 @@ abstract class HornedEntity(
         if (world.isClient) spawnHornSparkles()
     }
 
-    private fun spawnHornSparkles() {
-        if (--sparkleCooldown > 0) return
-        sparkleCooldown = horn.minTicks + random.nextInt(horn.jitterTicks)
+    /**
+     * Where this entity's horn tip sits in world space.
+     *
+     * [tickDelta] interpolates position and rotation between the previous tick and
+     * this one. Pass 1.0 on a tick boundary, where it collapses to the current
+     * values; anything drawn every frame has to interpolate or it will stutter
+     * against the smoothly-rendered entity it is supposed to be attached to.
+     */
+    fun hornTip(tickDelta: Float): Vec3d {
+        val px = MathHelper.lerp(tickDelta.toDouble(), prevX, x)
+        val py = MathHelper.lerp(tickDelta.toDouble(), prevY, y)
+        val pz = MathHelper.lerp(tickDelta.toDouble(), prevZ, z)
 
         // The head pivot hangs off the body, so it swings with bodyYaw...
-        val bodyRad = bodyYaw * MathHelper.RADIANS_PER_DEGREE
-        val baseX = x - MathHelper.sin(bodyRad) * horn.neckForward
-        val baseY = y + horn.neckUp
-        val baseZ = z + MathHelper.cos(bodyRad) * horn.neckForward
+        val bodyRad = MathHelper.lerpAngleDegrees(tickDelta, prevBodyYaw, bodyYaw) *
+            MathHelper.RADIANS_PER_DEGREE
+        val baseX = px - MathHelper.sin(bodyRad) * horn.neckForward
+        val baseY = py + horn.neckUp
+        val baseZ = pz + MathHelper.cos(bodyRad) * horn.neckForward
 
         // ...but the horn hangs off the head, which look-tracking aims with
         // headYaw/pitch. Pitching down by p carries the tip forward and lowers it.
-        val headRad = headYaw * MathHelper.RADIANS_PER_DEGREE
-        val pitchRad = pitch * MathHelper.RADIANS_PER_DEGREE
+        val headRad = MathHelper.lerpAngleDegrees(tickDelta, prevHeadYaw, headYaw) *
+            MathHelper.RADIANS_PER_DEGREE
+        val pitchRad = MathHelper.lerpAngleDegrees(tickDelta, prevPitch, pitch) *
+            MathHelper.RADIANS_PER_DEGREE
         val cosP = MathHelper.cos(pitchRad)
         val sinP = MathHelper.sin(pitchRad)
         val forward = horn.hornForward * cosP + horn.hornUp * sinP
         val up = horn.hornUp * cosP - horn.hornForward * sinP
 
-        val tipX = baseX - MathHelper.sin(headRad) * forward
-        val tipY = baseY + up
-        val tipZ = baseZ + MathHelper.cos(headRad) * forward
+        return Vec3d(
+            baseX - MathHelper.sin(headRad) * forward,
+            baseY + up,
+            baseZ + MathHelper.cos(headRad) * forward,
+        )
+    }
 
+    private fun spawnHornSparkles() {
+        if (--sparkleCooldown > 0) return
+        sparkleCooldown = horn.minTicks + random.nextInt(horn.jitterTicks)
+
+        val tip = hornTip(1.0f)
         val offset = randomShellOffset()
         world.addParticle(
             randomSparkle(),
-            tipX + offset.x, tipY + offset.y, tipZ + offset.z,
+            tip.x + offset.x, tip.y + offset.y, tip.z + offset.z,
             drift(), random.nextDouble() * 0.02, drift(),
         )
     }
