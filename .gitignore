@@ -1,1 +1,7 @@
 tmp/
+
+# Gradle / Loom
+.gradle/
+build/
+run/
+*.hprof

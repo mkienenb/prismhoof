@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "robot",
+  "version": "${version}",
+  "name": "Robot",
+  "description": "Minecraft entity models authored in Blender, compiled to Fabric mod source.",
+  "authors": ["Mike Kienenberger"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      {
+        "adapter": "kotlin",
+        "value": "org.gamenet.minecraft.robot.RobotMod"
+      }
+    ],
+    "client": [
+      {
+        "adapter": "kotlin",
+        "value": "org.gamenet.minecraft.robot.client.RobotModClient"
+      }
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=1.13.12"
+  }
+}
