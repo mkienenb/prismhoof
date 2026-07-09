@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Pack MC entity-model box UVs and emit a 1.16 EntityModel class.
+"""Pack MC entity-model box UVs and emit a Fabric/Yarn EntityModel class.
 
-A ModelRenderer box of size (dx,dy,dz) occupies a UV footprint of
+A cuboid of size (dx,dy,dz) occupies a UV footprint of
 width 2*(dz+dx), height dz+dy in the texture atlas.
 """
-import math
 
 # name, (minx,miny,minz), (dx,dy,dz), delta
 GROUPS = {
@@ -105,6 +104,10 @@ def f(v):
     return f"{float(v):.1f}f"
 
 
+OUT = ("/home/minecraft/Blender/src/main/kotlin/org/gamenet/minecraft"
+       "/robot/client/model/RobotModel.kt")
+
+
 def main():
     items, tex_h, used_h = pack()
     by_group = {}
@@ -119,11 +122,16 @@ def main():
     A = L.append
     A("package org.gamenet.minecraft.robot.client.model")
     A("")
-    A("import com.mojang.blaze3d.matrix.MatrixStack")
-    A("import net.minecraft.client.renderer.IVertexBuilder")
-    A("import net.minecraft.client.renderer.entity.model.EntityModel")
-    A("import net.minecraft.client.renderer.model.ModelRenderer")
+    A("import net.minecraft.client.model.Dilation")
+    A("import net.minecraft.client.model.ModelData")
+    A("import net.minecraft.client.model.ModelPart")
+    A("import net.minecraft.client.model.ModelPartBuilder")
+    A("import net.minecraft.client.model.ModelTransform")
+    A("import net.minecraft.client.model.TexturedModelData")
+    A("import net.minecraft.client.render.entity.model.EntityModelLayer")
+    A("import net.minecraft.client.render.entity.model.SinglePartEntityModel")
     A("import net.minecraft.entity.Entity")
+    A("import net.minecraft.util.Identifier")
     A("import net.minecraft.util.math.MathHelper")
     A("")
     A("/**")
@@ -131,82 +139,80 @@ def main():
     A(f" * regenerate with models/gen_model.py. Texture: {TEX_W}x{tex_h}")
     A(" * (packed rows use {}px of {}px).".format(used_h, tex_h))
     A(" */")
-    A("class RobotModel<T : Entity> : EntityModel<T>() {")
+    A("class RobotModel<T : Entity>(private val root: ModelPart) :")
+    A("    SinglePartEntityModel<T>() {")
     A("")
     for g in GROUPS:
-        A(f"    private val {g}: ModelRenderer")
+        A(f"    private val {g} = root.getChild(\"{g}\")")
     A("")
-    A("    init {")
-    A("        // textureWidth/Height must be set before any addBox call: ModelRenderer")
-    A("        // resolves UVs against them at box-construction time.")
-    A(f"        textureWidth = {TEX_W}")
-    A(f"        textureHeight = {tex_h}")
+    A("    override fun getPart(): ModelPart = root")
     A("")
-    for g, gd in GROUPS.items():
-        rp = gd["rp"]
-        A(f"        {g} = ModelRenderer(this)")
-        A(f"        {g}.setRotationPoint({f(rp[0])}, {f(rp[1])}, {f(rp[2])})")
-        for it in by_group[g]:
-            mn, dim = it["min"], it["dim"]
-            A(f"        {g}.setTextureOffset({it['u']}, {it['v']})  // {it['b']}")
-            A(f"        {g}.addBox({f(mn[0])}, {f(mn[1])}, {f(mn[2])}, "
-              f"{int(dim[0])}, {int(dim[1])}, {int(dim[2])}, {f(it['delta'])})")
-        A("")
-    A("    }")
-    A("")
-    A("    private val parts = listOf(head, body, armLeft, armRight, legLeft, legRight)")
-    A("")
-    A("    override fun setRotationAngles(")
-    A("        entity: T, limbSwing: Float, limbSwingAmount: Float,")
-    A("        ageInTicks: Float, netHeadYaw: Float, headPitch: Float,")
+    A("    override fun setAngles(")
+    A("        entity: T, limbAngle: Float, limbDistance: Float,")
+    A("        animationProgress: Float, headYaw: Float, headPitch: Float,")
     A("    ) {")
     A("        // Head tracks the look vector.")
-    A("        head.rotateAngleY = netHeadYaw * DEG_TO_RAD")
-    A("        head.rotateAngleX = headPitch * DEG_TO_RAD")
+    A("        head.yaw = headYaw * DEG_TO_RAD")
+    A("        head.pitch = headPitch * DEG_TO_RAD")
     A("")
     A("        // Walk cycle. Mirrors the 20-frame loop authored in robot.blend:")
-    A("        // legs +-35 deg, arms +-28 deg counter-phase, scaled by limbSwingAmount.")
-    A("        val phase = limbSwing * 0.6662f")
+    A("        // legs +-35 deg, arms +-28 deg counter-phase, scaled by limbDistance.")
+    A("        val phase = limbAngle * 0.6662f")
     A("        val swing = MathHelper.cos(phase)")
     A("")
-    A("        legLeft.rotateAngleX = swing * LEG_SWING * limbSwingAmount")
-    A("        legRight.rotateAngleX = -swing * LEG_SWING * limbSwingAmount")
-    A("        armLeft.rotateAngleX = -swing * ARM_SWING * limbSwingAmount")
-    A("        armRight.rotateAngleX = swing * ARM_SWING * limbSwingAmount")
+    A("        legLeft.pitch = swing * LEG_SWING * limbDistance")
+    A("        legRight.pitch = -swing * LEG_SWING * limbDistance")
+    A("        armLeft.pitch = -swing * ARM_SWING * limbDistance")
+    A("        armRight.pitch = swing * ARM_SWING * limbDistance")
     A("")
     A("        // Counter-sway + double-frequency vertical bob, as authored.")
-    A("        body.rotateAngleY = swing * 0.0698f * limbSwingAmount")
-    A("        head.rotateAngleY += -swing * 0.0524f * limbSwingAmount")
-    A("        val bob = MathHelper.cos(phase * 2.0f) * 0.4f * limbSwingAmount")
-    A("        body.rotationPointY = bob")
-    A("        head.rotationPointY = bob")
+    A("        body.yaw = swing * 0.0698f * limbDistance")
+    A("        head.yaw += -swing * 0.0524f * limbDistance")
+    A("        val bob = MathHelper.cos(phase * 2.0f) * 0.4f * limbDistance")
+    A("        body.pivotY = bob")
+    A("        head.pivotY = bob")
     A("")
     A("        // Idle: slow antenna-led hover so the robot never looks frozen.")
-    A("        val idle = MathHelper.cos(ageInTicks * 0.08f) * (1.0f - limbSwingAmount)")
-    A("        head.rotateAngleZ = idle * 0.035f")
-    A("        armLeft.rotateAngleZ = idle * 0.05f")
-    A("        armRight.rotateAngleZ = -idle * 0.05f")
+    A("        val idle = MathHelper.cos(animationProgress * 0.08f) * (1.0f - limbDistance)")
+    A("        head.roll = idle * 0.035f")
+    A("        armLeft.roll = idle * 0.05f")
+    A("        armRight.roll = -idle * 0.05f")
     A("    }")
     A("")
-    A("    override fun render(")
-    A("        stack: MatrixStack, buffer: IVertexBuilder,")
-    A("        packedLight: Int, packedOverlay: Int,")
-    A("        red: Float, green: Float, blue: Float, alpha: Float,")
-    A("    ) {")
-    A("        parts.forEach {")
-    A("            it.render(stack, buffer, packedLight, packedOverlay, red, green, blue, alpha)")
-    A("        }")
-    A("    }")
-    A("")
-    A("    private companion object {")
+    A("    companion object {")
     A("        const val DEG_TO_RAD = 0.017453292f  // PI / 180")
     A("        const val LEG_SWING = 0.6109f  // 35 deg")
     A("        const val ARM_SWING = 0.4887f  // 28 deg")
+    A("")
+    A("        val LAYER: EntityModelLayer =")
+    A("            EntityModelLayer(Identifier.of(\"robot\", \"robot\"), \"main\")")
+    A("")
+    A("        fun texturedModelData(): TexturedModelData {")
+    A("            val modelData = ModelData()")
+    A("            val root = modelData.root")
+    A("")
+    for g, gd in GROUPS.items():
+        rp = gd["rp"]
+        A(f"            root.addChild(")
+        A(f"                \"{g}\",")
+        A("                ModelPartBuilder.create()")
+        for it in by_group[g]:
+            mn, dim = it["min"], it["dim"]
+            dil = "" if float(it["delta"]) == 0.0 else f", Dilation({f(it['delta'])})"
+            A(f"                    .uv({it['u']}, {it['v']})")
+            A(f"                    .cuboid({f(mn[0])}, {f(mn[1])}, {f(mn[2])}, "
+              f"{f(dim[0])}, {f(dim[1])}, {f(dim[2])}{dil})  // {it['b']}")
+        A(f"                ,")
+        A(f"                ModelTransform.pivot({f(rp[0])}, {f(rp[1])}, {f(rp[2])}),")
+        A("            )")
+        A("")
+    A(f"            return TexturedModelData.of(modelData, {TEX_W}, {tex_h})")
+    A("        }")
     A("    }")
     A("}")
 
     src = "\n".join(L) + "\n"
-    with open("/home/minecraft/Blender/models/RobotModel.kt", "w") as fh:
+    with open(OUT, "w") as fh:
         fh.write(src)
 
     print(f"atlas: {TEX_W}x{tex_h} (rows used: {used_h})")
