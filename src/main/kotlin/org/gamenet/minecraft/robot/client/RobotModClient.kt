@@ -9,6 +9,7 @@ import org.gamenet.minecraft.robot.client.model.RobotModel
 import org.gamenet.minecraft.robot.client.model.StickFigureModel
 import org.gamenet.minecraft.robot.client.model.UnicornModel
 import org.gamenet.minecraft.robot.client.render.BabyUnicornEntityRenderer
+import org.gamenet.minecraft.robot.client.render.RainbowRibbonRenderer
 import org.gamenet.minecraft.robot.client.render.RobotEntityRenderer
 import org.gamenet.minecraft.robot.client.render.StickFigureEntityRenderer
 import org.gamenet.minecraft.robot.client.render.UnicornEntityRenderer
@@ -34,6 +35,9 @@ object RobotModClient : ClientModInitializer {
             BabyUnicornModel.texturedModelData()
         }
         EntityRendererRegistry.register(RobotMod.BABY_UNICORN, ::BabyUnicornEntityRenderer)
+
+        // The arc spans two entities, so it belongs to neither one's renderer.
+        RainbowRibbonRenderer.register()
         RobotMod.logger.info("Robot client initialized")
     }
 }
