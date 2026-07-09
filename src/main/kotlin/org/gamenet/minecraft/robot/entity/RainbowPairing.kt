@@ -16,6 +16,12 @@ object RainbowPairing {
     /** How long a rainbow lasts. Ten seconds. */
     const val DURATION_TICKS = 200
 
+    /** The three arc styles, cycled on each activation so they can be compared. */
+    const val STYLE_MOTES = 0
+    const val STYLE_RIBBON = 1
+    const val STYLE_BOTH = 2
+    const val STYLE_COUNT = 3
+
     /** After an effect ends, how long before either unicorn may pair again. */
     const val COOLDOWN_TICKS = 600
 
@@ -87,7 +93,7 @@ object RainbowPairing {
     }
 
     private fun activate(a: HornedEntity, b: HornedEntity) {
-        val style = styleCounter++ % 3
+        val style = styleCounter++ % STYLE_COUNT
         for (entity in listOf(a, b)) {
             entity.rainbowStyle = style
             entity.poseTicks = DURATION_TICKS

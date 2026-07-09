@@ -99,7 +99,50 @@ abstract class HornedEntity(
 
     override fun tick() {
         super.tick()
-        if (world.isClient) spawnHornSparkles() else RainbowPairing.serverTick(this)
+        if (world.isClient) {
+            spawnHornSparkles()
+            spawnRainbowMotes()
+        } else {
+            RainbowPairing.serverTick(this)
+        }
+    }
+
+    /**
+     * Styles 0 and 2: dust motes scattered along the arc to the partner's horn.
+     *
+     * Only the lower-id end of the pair spawns them. Both entities know about the
+     * pair and both tick, so letting each spawn would double the density -- which
+     * would make the motes in style 2 read differently from style 0 for a reason
+     * that has nothing to do with the style.
+     *
+     * Density scales with the span. A fixed count would leave a 24-block arc looking
+     * like a dotted line and an 8-block one like a solid bar.
+     */
+    private fun spawnRainbowMotes() {
+        if (!isPosing || rainbowStyle == RainbowPairing.STYLE_RIBBON) return
+        val partner = partner() ?: return
+        if (id > partner.id) return
+
+        // Fade the motes in with the rear, so the arc grows as the horns rise.
+        val intensity = rearAmount(1.0f)
+        if (intensity < 0.05f) return
+
+        val a = hornTip(1.0f)
+        val b = partner.hornTip(1.0f)
+        val count = MathHelper.ceil(a.distanceTo(b) / BLOCKS_PER_MOTE * intensity)
+
+        repeat(count) {
+            val t = random.nextDouble()
+            val p = RainbowArc.point(a, b, t)
+            val jitter = MOTE_JITTER
+            world.addParticle(
+                DustParticleEffect(RainbowArc.color(t), MOTE_SCALE),
+                p.x + (random.nextDouble() * 2.0 - 1.0) * jitter,
+                p.y + (random.nextDouble() * 2.0 - 1.0) * jitter,
+                p.z + (random.nextDouble() * 2.0 - 1.0) * jitter,
+                0.0, 0.0, 0.0,
+            )
+        }
     }
 
     /**
@@ -251,6 +294,11 @@ abstract class HornedEntity(
         const val REAR_MAX_DEGREES = 40.0f
         const val REAR_MAX_RADIANS = 0.6981317f
         const val REAR_RAMP_TICKS = 20.0f
+
+        /** One mote per this many blocks of arc, per tick. Tuned by eye. */
+        private const val BLOCKS_PER_MOTE = 4.0
+        private const val MOTE_JITTER = 0.12
+        private const val MOTE_SCALE = 1.1f
 
         // Registered against HornedEntity, not the concrete subclasses: the tracker
         // walks the class hierarchy, so one registration serves every horned mob and
