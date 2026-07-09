@@ -48,8 +48,25 @@ Fabric/Yarn notes for entity models:
   `rotationPointX/Y/Z` → `pivotX/Y/Z`, `setRotationAngles` → `setAngles`.
 - `Identifier` has a private constructor — use `Identifier.of(namespace, path)`.
 - `const val` needs a compile-time constant, so no `(Math.PI / 180.0).toFloat()`.
-- The model must be registered against its `EntityModelLayer` before it renders; that
-  needs an entity type + renderer, which this repo does not yet have.
+
+Version-sensitive API names, confirmed by compiling against 1.21.1. Several of these
+were renamed in later 1.21.x, so do not copy snippets from newer tutorials:
+
+- `EntityType.Builder.build("robot")` still takes a `String` id (a `RegistryKey` in
+  1.21.2+).
+- Attributes keep the `GENERIC_` prefix: `EntityAttributes.GENERIC_MAX_HEALTH`,
+  `GENERIC_MOVEMENT_SPEED` (dropped in 1.21.5+).
+- `object` is a Kotlin keyword, so it must be backtick-escaped in the Fabric API import
+  path — the attribute registry lives under ``net.fabricmc.fabric.api.`object`.builder``.
+
+A model only renders once three things are registered:
+
+- `Registry.register(Registries.ENTITY_TYPE, ...)` plus
+  `FabricDefaultAttributeRegistry.register(...)` in the **main** entrypoint.
+- `EntityModelLayerRegistry.registerModelLayer(LAYER) { texturedModelData() }` and
+  `EntityRendererRegistry.register(TYPE, ::Renderer)` in the **client** entrypoint.
+
+There is no spawn egg; put one in the world with `/summon robot:robot`.
 
 ## Entity model conventions
 
@@ -72,6 +89,32 @@ Do not hand-edit box coordinates, texture offsets, or the package line in the ou
 Animation is authored in Blender for preview, but the Blender action is the reference
 and `setAngles` is what actually runs. Keep the two in sync by hand.
 
+## Texture
+
+`assets/robot/textures/entity/robot.png` is a **placeholder** — flat per-group hues,
+not real art. `models/gen_texture.py` regenerates it by importing `gen_model.py` and
+reading the same packed rects, so colours can never drift from the UVs. Replace it with
+hand-painted art, but keep painting *into* the generated rects.
+
+- It writes through `bpy`'s image API; there is no PIL in Blender's interpreter.
+- Blender's pixel buffer is **bottom-up**, MC's atlas is **top-left origin** — flip y.
+
+## Running the mod
+
+Two paths, and they differ in what they prove:
+
+- `./gradlew runClient` — fastest loop. Loom puts Fabric API and fabric-language-kotlin
+  on the classpath automatically. First run downloads assets (~3 min). Needs an X
+  display; `DISPLAY=:0` works here.
+- PrismLauncher (`~/Apps/PrismLauncher-Linux-x86_64.AppImage`) — tests the real jar.
+  Needs a **Fabric** 1.21.1 instance; the existing 1.21.1 instance is NeoForge and
+  cannot host this. Java 21 is already present as `azul_zulu_jre21`.
+
+`modImplementation` does **not** bundle dependencies — the built jar has no nested jars.
+For Prism, drop Fabric API and fabric-language-kotlin into the instance's `mods/`
+alongside `robot-<version>.jar`, or the Kotlin entrypoint adapter won't resolve and the
+mod silently fails to load.
+
 ## Verifying
 
 Render to `tmp/` and actually look at the image before claiming something works;
@@ -80,3 +123,10 @@ Mod source is checked with `./gradlew compileKotlin` — run it rather than reas
 about whether an API call is right. Yarn names shift between versions and the compiler
 is the only reliable source. If a stale daemon holds a deleted `tmp/gradle-dl`
 distribution, `./gradlew --stop` first.
+
+Compiling proves the API names; it says nothing about whether pivots, UVs, or the walk
+cycle look right. Only `runClient` plus a human looking at the screen shows that.
+
+When backgrounding a command, tail the file you actually redirected to. Redirecting
+gradle to a log and then monitoring the task's own output file yields silence, which
+reads identically to "no errors."

@@ -5,3 +5,6 @@ tmp/
 build/
 run/
 *.hprof
+
+# Python
+__pycache__/
