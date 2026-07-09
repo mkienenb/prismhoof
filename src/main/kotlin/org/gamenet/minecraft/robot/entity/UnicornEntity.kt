@@ -12,7 +12,7 @@ import net.minecraft.entity.player.PlayerEntity
 import net.minecraft.world.World
 
 class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
-    HornedEntity(type, world, HORN) {
+    HornedEntity(type, world, HORN, REAR) {
 
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))
@@ -42,6 +42,19 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
             inner = 0.10,
             outer = 0.24,
             dustScale = 0.8f,
+        )
+
+        // UnicornModel's hind leg pivots are (+-3, 10, 5), and the hooves land on
+        // y=24. So the hip rides 14px above the ground and 5px behind centre, and
+        // the leg is two 7px segments hinged at y=17.
+        private val REAR = Rear(
+            pivotUp = 0.875,     // (24 - 10) / 16
+            pivotBack = 0.3125,  // 5 / 16, behind the facing
+            // Small, because the fold angle is acos(1 - sink/leg) and cosine is
+            // flat near zero: every pixel of sink here costs several degrees at
+            // the hock. Three pixels broke it to -76 degrees and read as a dog
+            // sitting down. One and a half gives -53.
+            sink = 0.09375,      // 1.5 / 16
         )
 
         fun createUnicornAttributes(): DefaultAttributeContainer.Builder =

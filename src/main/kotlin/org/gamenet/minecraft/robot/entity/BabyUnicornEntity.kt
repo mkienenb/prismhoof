@@ -17,7 +17,7 @@ import net.minecraft.world.World
  * breeding or growth to hang it off. Summon it directly.
  */
 class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
-    HornedEntity(type, world, HORN) {
+    HornedEntity(type, world, HORN, REAR) {
 
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))
@@ -47,6 +47,17 @@ class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
             inner = 0.07,
             outer = 0.16,
             dustScale = 0.55f,
+        )
+
+        // BabyUnicornModel's hind leg pivots are (+-2.5, 14, 3), hooves on y=24: the
+        // hip rides 10px up and 3px back, over two 5px segments hinged at y=19.
+        private val REAR = Rear(
+            pivotUp = 0.625,     // (24 - 14) / 16
+            pivotBack = 0.1875,  // 3 / 16, behind the facing
+            // One of ten, against the adult's one and a half of fourteen. Held to
+            // the same fraction of the leg, so both fold their hocks by about the
+            // same angle.
+            sink = 0.0625,       // 1 / 16
         )
 
         // Fragile and quick, which is what being small buys you.

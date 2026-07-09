@@ -18,8 +18,8 @@ for the body, and the horn has barely started. Withers land at 0.94 blocks
 The tip still overhangs the hitbox, as the adult's does.
 
 Structure follows the adult exactly -- head is one part hinged at the withers,
-because modelgen emits only root children and a skull that is not a child of
-the neck cannot follow it. Legs pair diagonally into a trot.
+as vanilla's horse groups it, and each leg is a femur with a cannon hung off it
+at the knee so the hock can bend for a rear. Legs pair diagonally into a trot.
 
 Packing, emission and the self-checks live in modelgen.py.
 """
@@ -150,43 +150,75 @@ GROUPS = {
     # a leg flush with an end cap shares that cap's plane and z-fights across
     # the whole shoulder. Legs stand 1px proud of the barrel's sides, and the
     # inner faces stop at x=+-1, so the mirrored pair never meets at x=0.
+    #
+    # Split into femur and cannon at the knee, as the adult's are -- a rear needs
+    # a hock that bends. The joint sits at y=19, halfway down a 10px leg, so the
+    # segments are equal and setAngles' symmetric hock angle holds.
     "legFrontLeft": {
         "rp": (-2.5, 14.0, -3.0),
         "boxes": [
             # Starts a pixel above the pivot, sunk into the barrel, so swinging
             # the leg never opens a gap at the shoulder.
             ("upper", (-1.5, -1, -1.5), (3, 6, 3), 0.0),
-            ("lower", (-1, 5, -1), (2, 4, 2), -EPS),
+        ],
+    },
+    "legFrontLeftLower": {
+        "parent": "legFrontLeft",
+        "rp": (0.0, 5.0, 0.0),
+        "boxes": [
+            # A pixel up into the femur, so the knee has no gap when it folds.
+            ("lower", (-1, -1, -1), (2, 5, 2), -EPS),
             # Bottom face lands exactly on y=24. The cannon bone above it ends
             # a pixel inside, so it has no visible cap.
-            ("hoof", (-1.5, 8, -1.5), (3, 2, 3), -2 * EPS),
+            ("hoof", (-1.5, 3, -1.5), (3, 2, 3), -2 * EPS),
         ],
     },
     "legFrontRight": {
         "rp": (2.5, 14.0, -3.0),
         "boxes": [
             ("upper", (-1.5, -1, -1.5), (3, 6, 3), 0.0),
-            ("lower", (-1, 5, -1), (2, 4, 2), -EPS),
-            ("hoof", (-1.5, 8, -1.5), (3, 2, 3), -2 * EPS),
+        ],
+    },
+    "legFrontRightLower": {
+        "parent": "legFrontRight",
+        "rp": (0.0, 5.0, 0.0),
+        "boxes": [
+            ("lower", (-1, -1, -1), (2, 5, 2), -EPS),
+            ("hoof", (-1.5, 3, -1.5), (3, 2, 3), -2 * EPS),
         ],
     },
     "legBackLeft": {
         "rp": (-2.5, 14.0, 3.0),
         "boxes": [
             ("upper", (-1.5, -1, -1.5), (3, 6, 3), 0.0),
-            ("lower", (-1, 5, -1), (2, 4, 2), -EPS),
-            ("hoof", (-1.5, 8, -1.5), (3, 2, 3), -2 * EPS),
+        ],
+    },
+    "legBackLeftLower": {
+        "parent": "legBackLeft",
+        "rp": (0.0, 5.0, 0.0),
+        "boxes": [
+            ("lower", (-1, -1, -1), (2, 5, 2), -EPS),
+            ("hoof", (-1.5, 3, -1.5), (3, 2, 3), -2 * EPS),
         ],
     },
     "legBackRight": {
         "rp": (2.5, 14.0, 3.0),
         "boxes": [
             ("upper", (-1.5, -1, -1.5), (3, 6, 3), 0.0),
-            ("lower", (-1, 5, -1), (2, 4, 2), -EPS),
-            ("hoof", (-1.5, 8, -1.5), (3, 2, 3), -2 * EPS),
+        ],
+    },
+    "legBackRightLower": {
+        "parent": "legBackRight",
+        "rp": (0.0, 5.0, 0.0),
+        "boxes": [
+            ("lower", (-1, -1, -1), (2, 5, 2), -EPS),
+            ("hoof", (-1.5, 3, -1.5), (3, 2, 3), -2 * EPS),
         ],
     },
 }
+
+# Hip pivot (y=14) to the ground (y=24), over two 5px segments.
+LEG_PX = 24.0 - GROUPS["legBackLeft"]["rp"][1]
 
 # The foal's widest rect is the barrel at 32px, so a 64px atlas shelves it
 # alongside the skull instead of stranding it on a row of its own.
@@ -207,6 +239,13 @@ SET_ANGLES = [
     "legBackRight.pitch = swing * LEG_SWING * limbDistance",
     "legFrontRight.pitch = -swing * LEG_SWING * limbDistance",
     "legBackLeft.pitch = -swing * LEG_SWING * limbDistance",
+    "",
+    "// See UnicornModel: locked through the gait, but assigned every frame all",
+    "// the same, because one model instance serves every foal on screen.",
+    "legFrontLeftLower.pitch = 0.0f",
+    "legFrontRightLower.pitch = 0.0f",
+    "legBackLeftLower.pitch = 0.0f",
+    "legBackRightLower.pitch = 0.0f",
     "",
     "// The barrel rises and falls twice per stride -- once per diagonal beat.",
     "// Nearly twice the adult's lift: the gait is a gambol, not a trot, and a",
@@ -238,20 +277,46 @@ SET_ANGLES = [
     "head.roll = MathHelper.cos(animationProgress * 0.09f) * 0.10f * idle",
     "body.roll += MathHelper.cos(animationProgress * 0.05f) * 0.02f * idle",
     "",
-    "// Rearing, while a rainbow runs. See UnicornModel: the renderer swings the",
-    "// whole model about the feet, and only the legs and tail are left to pose.",
-    "// The foal tucks its forelegs harder than the adult does -- short limbs",
-    "// fold up tighter -- and it has no idle fidget to fight while it holds the",
-    "// pose, so the block lands last and overwrites both.",
+    "// Rearing, while a rainbow runs. See UnicornModel for the derivation -- the",
+    "// renderer has swung the model back about the hip by `theta` and dropped it",
+    "// by `sink`, and a segment pitched by p ends up leaning (p - theta) backward",
+    "// in the world. The foal folds its forelegs tighter than the adult and paws",
+    "// faster; short limbs fold up harder and fidget quicker. It also has a busier",
+    "// idle to overwrite, so this block lands last.",
     "val rear = entity.rearAmount(1.0f)",
     "if (rear > 0.0f) {",
-    "    val rearRad = rear * REAR_MAX_RAD",
-    "    legFrontLeft.pitch = rearRad * FRONT_LEG_TUCK",
-    "    legFrontRight.pitch = rearRad * (FRONT_LEG_TUCK - FRONT_LEG_STAGGER)",
-    "    legBackLeft.pitch = rearRad * BACK_LEG_BEND",
-    "    legBackRight.pitch = rearRad * BACK_LEG_BEND",
-    "    tail.pitch = TAIL_LIFT - rearRad * TAIL_DROP",
+    "    val theta = rear * HornedEntity.REAR_MAX_RADIANS",
+    "",
+    "    // Hocks break so the hoof stays planted under the sinking hip.",
+    "    val sink = entity.rearSinkPixels() * rear",
+    "    val delta = acos((1.0f - sink / LEG_PX).coerceIn(-1.0f, 1.0f))",
+    "    legBackLeft.pitch = theta + delta",
+    "    legBackRight.pitch = theta + delta",
+    "    legBackLeftLower.pitch = -2.0f * delta",
+    "    legBackRightLower.pitch = -2.0f * delta",
+    "",
+    "    val pawL = MathHelper.cos(animationProgress * PAW_RATE)",
+    "    val pawR = MathHelper.cos(animationProgress * PAW_RATE + PAW_OFFSET)",
+    "    legFrontLeft.pitch = theta - rear * (FORE_LEAN + pawL * PAW_SWING)",
+    "    legFrontRight.pitch = theta - rear * (FORE_LEAN + pawR * PAW_SWING)",
+    "    legFrontLeftLower.pitch = rear * (FORE_FOLD + pawL * PAW_FOLD)",
+    "    legFrontRightLower.pitch = rear * (FORE_FOLD + pawR * PAW_FOLD)",
+    "",
+    "    val sway = MathHelper.cos(animationProgress * SWAY_RATE) * rear",
+    "    body.yaw = sway * SWAY_YAW",
+    "    body.roll = sway * SWAY_ROLL",
+    "    body.pivotY = MathHelper.cos(animationProgress * BREATH_RATE) * BREATH * rear",
+    "",
+    "    // Exactly what HornedEntity.hornTip assumes, plus the nod it shares with",
+    "    // us. The three-cosine fidget above would otherwise swing the horn through",
+    "    // angles hornTip cannot see, and the arc would anchor off the tip.",
+    "    head.yaw = headYaw * DEG_TO_RAD",
+    "    head.pitch = headPitch * DEG_TO_RAD + entity.rearNod(animationProgress, rear)",
     "    head.roll = 0.0f",
+    "",
+    "    // See UnicornModel: without the theta the tuft swings forward under the",
+    "    // belly, because TAIL_LIFT is a model-space angle and the body has moved.",
+    "    tail.pitch = theta + TAIL_LIFT + rear * TAIL_STREAM",
     "}",
 ]
 
@@ -262,13 +327,21 @@ CONSTS = [
     f"const val TAIL_Y = {TAIL_Y}f  // the dock; tail.rp.y",
     "const val TAIL_LIFT = 0.35f  // flagged high, as foals carry it",
     "",
-    "// 40 deg, matching HornedEntity.REAR_MAX_DEGREES. Duplicated because a",
-    "// const val cannot compute a conversion, and nothing links the two.",
-    "const val REAR_MAX_RAD = 0.6981f",
-    "const val FRONT_LEG_TUCK = 0.72f  // tighter than the adult's 0.55",
-    "const val FRONT_LEG_STAGGER = 0.24f  // so the forelegs are not welded",
-    "const val BACK_LEG_BEND = 0.20f  // hocks give a little under the load",
-    "const val TAIL_DROP = 0.30f  // less to drop; it is already flagged high",
+    "// The rear. The lean itself is HornedEntity.REAR_MAX_RADIANS -- read from",
+    "// there, not copied, because every angle below is measured against it.",
+    f"const val LEG_PX = {LEG_PX}f  // hip pivot to the ground, over two segments",
+    "const val FORE_LEAN = 0.30f  // forearm, ahead of world vertical",
+    "const val FORE_FOLD = 2.00f  // knee; tighter than the adult's 1.75",
+    "const val PAW_SWING = 0.34f  // a foal paws harder than it needs to",
+    "const val PAW_FOLD = 0.45f",
+    "const val PAW_RATE = 0.45f  // and quicker than the adult's 0.33",
+    "const val PAW_OFFSET = 2.1f  // a third of a cycle between the two forelegs",
+    "const val SWAY_RATE = 0.11f",
+    "const val SWAY_YAW = 0.14f",
+    "const val SWAY_ROLL = 0.08f",
+    "const val BREATH_RATE = 0.26f  // no common period with SWAY_RATE",
+    "const val BREATH = 0.3f  // pixels; the barrel only, so no seam opens",
+    "const val TAIL_STREAM = 0.25f  // less than the adult's; already flagged high",
 ]
 
 SPEC = {
@@ -278,6 +351,8 @@ SPEC = {
     "layer_path": "baby_unicorn",
     # setAngles asks the entity how far into its rear it is.
     "entity_bound": "org.gamenet.minecraft.robot.entity.HornedEntity",
+    # The hock angle is an arccos of the sink; MathHelper has no acos.
+    "imports": ["kotlin.math.acos"],
     "source": "models/baby_unicorn.blend (previewed) and the box spec",
     "script": "models/gen_baby_unicorn_model.py",
     "tex_w": TEX_W,
@@ -308,6 +383,10 @@ HUES = {
     "legFrontRight": 0.60,
     "legBackLeft": 0.60,
     "legBackRight": 0.60,
+    "legFrontLeftLower": 0.60,
+    "legFrontRightLower": 0.60,
+    "legBackLeftLower": 0.60,
+    "legBackRightLower": 0.60,
 
     "head.horn_base": (0.13, 0.70),
     "head.horn_nub": (0.13, 0.70),
@@ -328,10 +407,12 @@ HUES = {
     "head.glint_l": (0.60, 0.00, 1.00),
     "head.glint_r": (0.60, 0.00, 1.00),
 
-    "legFrontLeft.hoof": (0.75, 0.40),
-    "legFrontRight.hoof": (0.75, 0.40),
-    "legBackLeft.hoof": (0.75, 0.40),
-    "legBackRight.hoof": (0.75, 0.40),
+    # The hooves moved into the lower part with the leg split; a stale
+    # "legFrontLeft.hoof" would match nothing and render coat-coloured.
+    "legFrontLeftLower.hoof": (0.75, 0.40),
+    "legFrontRightLower.hoof": (0.75, 0.40),
+    "legBackLeftLower.hoof": (0.75, 0.40),
+    "legBackRightLower.hoof": (0.75, 0.40),
 }
 
 PAINT = {"sat": 0.12, "light_sat": 0.06, "v_base": 0.82, "v_span": 0.08}

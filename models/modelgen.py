@@ -73,15 +73,46 @@ def _by_group(items, groups):
     return out
 
 
+def _parents(groups):
+    """Resolve each group's parent, and which groups are somebody's parent.
+
+    A group may name another as `"parent"`, in which case its boxes and its
+    pivot are expressed relative to that parent's pivot and it follows the
+    parent's rotation. This is the only way to get a joint: a bent hock needs
+    the cannon to be a child of the femur, not its sibling.
+
+    The parent must be declared first -- emission walks GROUPS in order and a
+    ModelPartData has to exist before anything can be hung off it.
+    """
+    owner, has_children = {}, set()
+    for g, gd in groups.items():
+        p = gd.get("parent")
+        if p is None:
+            owner[g] = "root"
+            continue
+        if p not in owner:
+            raise ValueError(f"group {g!r} names parent {p!r}, "
+                             "which is not declared before it")
+        owner[g] = p
+        has_children.add(p)
+    return owner, has_children
+
+
 def render_kotlin(groups, spec, items, tex_h, used_h):
     """Emit the SinglePartEntityModel subclass source for one model."""
     by_group = _by_group(items, groups)
+    owner, has_children = _parents(groups)
     uses_dilation = any(float(it["delta"]) != 0.0 for it in items)
 
     L = []
     A = L.append
     A(f"package {spec['package']}")
     A("")
+    # Anything a model's setAngles needs beyond the stock set. Split around
+    # "net." so the block stays alphabetical whichever package an extra is in.
+    extras = sorted(spec.get("imports", ()))
+    for imp in (e for e in extras if e < "net."):
+        A(f"import {imp}")
     if uses_dilation:
         A("import net.minecraft.client.model.Dilation")
     A("import net.minecraft.client.model.ModelData")
@@ -100,6 +131,8 @@ def render_kotlin(groups, spec, items, tex_h, used_h):
         A(f"import {bound}")
     A("import net.minecraft.util.Identifier")
     A("import net.minecraft.util.math.MathHelper")
+    for imp in (e for e in extras if e >= "net." and not e.startswith("net.")):
+        A(f"import {imp}")
     if not bound.startswith("net.minecraft."):
         A(f"import {bound}")
     A("")
@@ -113,7 +146,7 @@ def render_kotlin(groups, spec, items, tex_h, used_h):
     A("    SinglePartEntityModel<T>() {")
     A("")
     for g in groups:
-        A(f"    private val {g} = root.getChild(\"{g}\")")
+        A(f"    private val {g} = {owner[g]}.getChild(\"{g}\")")
     A("")
     A("    override fun getPart(): ModelPart = root")
     A("")
@@ -139,7 +172,10 @@ def render_kotlin(groups, spec, items, tex_h, used_h):
     A("")
     for g, gd in groups.items():
         rp = gd["rp"]
-        A("            root.addChild(")
+        # Only bind a name for a group something else hangs off; a leaf keeps the
+        # bare `root.addChild(` the other models already generate.
+        bind = f"val {g} = " if g in has_children else ""
+        A(f"            {bind}{owner[g]}.addChild(")
         A(f"                \"{g}\",")
         A("                ModelPartBuilder.create()")
         for it in by_group[g]:

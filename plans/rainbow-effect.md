@@ -10,8 +10,12 @@ they can be compared side by side.
 Settled before writing any code; recorded here because several of them are load
 bearing and not obvious from the diff.
 
-> **Status: all six phases built and committed.** Everything below is as-built
-> except where marked. Nothing has been seen in game; see *Verifying* at the end.
+> **Status: all six phases built and committed. Phase 3 was then rebuilt.** The
+> user saw the first rear in game and it was wrong: a rigid tip of a static model,
+> hind legs not moving, front hooves never leaving the ground. It has been redone
+> as a real articulated animation; see *The rear, rebuilt* below. Everything else
+> is as-built except where marked, and still has not been seen in game — see
+> *Verifying* at the end.
 
 **Three render styles, cycled.** Particle motes, then a textured ribbon, then
 both, in rotation. The cycle counter lives on the **server** and the chosen
@@ -109,14 +113,10 @@ against the smoothly-rendered unicorns at anything under 20 fps per tick.
 
 `UnicornModel` hangs `head`, `tail`, and all four legs off `root`, **not** off
 `body`. Pitching `body` therefore rotates the barrel and leaves the head, legs,
-and tail standing where they were. Rearing has to rotate the whole model.
+and tail standing where they were. Rearing has to rotate the whole model, in the
+renderer's `setupTransforms`.
 
-Do it in the renderer's `setupTransforms`, rotating about the entity origin —
-which sits at the feet, so the unicorn pivots up onto its hind hooves the way a
-real rear works. Then pose the front legs forward in `setAngles` so they hang
-rather than pointing at the ground.
-
-**Consequence:** `hornTip()` must apply the same rotation while posing. Rearing
+**Consequence:** `hornTip()` must apply the same transform while posing. Rearing
 by 40 degrees swings an adult's horn tip up and back by the better part of a
 block. Skip this and the ribbon anchors to where the horn was standing, floating
 visibly off the tip — and it will look *almost* right, which is the worst kind of
@@ -125,6 +125,52 @@ wrong to debug.
 `setAngles` needs to read the pose state, so the generated models change from
 `<T : Entity>` to `<T : HornedEntity>`. That is a change to the **generators**,
 per the model conventions — never to the generated `.kt`.
+
+### The rear, rebuilt
+
+The first version rotated the whole model about the **entity origin** and nudged
+four leg pitches. That is what the user saw, and it was three bugs at once: the
+origin sits at ground level under the barrel's centre, so the hind hooves sank a
+fifth of a block into the ground; `BACK_LEG_BEND` came to six degrees, which is
+invisible; and `FRONT_LEG_TUCK` left the forelegs eighteen degrees *forward* of
+vertical, still reaching for a floor that was no longer under them.
+
+Underneath all three: each leg was a single `ModelPart` holding `upper`, `lower`
+and `hoof` as sibling cuboids. **There was no knee and no hock**, so `pitch` could
+only swing a straight stick. No tuning of those constants could have worked.
+
+What it is now:
+
+- `modelgen.py` grew a `"parent"` key. A group may hang off another group, and
+  its boxes and pivot are then relative to the parent's. Legs are split into a
+  `leg*` femur and a `leg*Lower` cannon hinged at the knee, at the exact midpoint
+  of the leg, so the two segments are equal. `RobotModel` and `StickFigureModel`
+  regenerate byte-for-byte; so do their textures.
+- **The pivot is the hip**, not the entity origin and not the hind hooves. The
+  origin buries the hooves. The hooves are worse than they sound: pivoting there
+  throws the hip most of a block backward, and the only hind-leg pose that still
+  reaches the planted hoof slants steeply forward — a collapsing stool, not a
+  rear. The hip stays put, the barrel and neck sweep up in front of it, the hocks
+  fold beneath it.
+- The folded leg is shorter than the straight one, so the model then **sinks** by
+  `Rear.sink` and the croup sits down. Given a sink `S` over a leg of length `L`,
+  two equal segments span the gap when each sits `delta = acos(1 - S/L)` off the
+  vertical — femur behind, cannon in front. That plants the hoof at *every* point
+  in the ramp, not merely at the two ends.
+- One identity governs everything: **a segment pitched by `p` in model space ends
+  up leaning `p - theta` backward in the world**, because the renderer has already
+  tipped the model by `theta`. Every angle in the rear block is written as `theta +
+  <the world lean it wants>`. Forgetting it is what sent the tail swinging forward
+  under the belly on the first attempt at this rewrite.
+- Life, per the user's choice: the forelegs paw a third of a cycle apart, the
+  barrel sways and breathes on clocks with no common period, the head nods.
+
+`REAR_MAX_RAD` is **gone** from both generated models. They read
+`HornedEntity.REAR_MAX_RADIANS` off the companion instead, so the duplication
+hazard the old plan warned about no longer exists. The head nod likewise lives in
+`HornedEntity.rearNod`, called by both `setAngles` and `hornTip`, because a cosine
+copied into the model would drift the horn away from the arc's anchor the first
+time anyone tuned it.
 
 ### Freezing the AI
 
@@ -142,10 +188,12 @@ Changed:
   rear-angle helper shared with the renderer.
 - `entity/UnicornEntity.kt`, `entity/BabyUnicornEntity.kt` — register
   `RainbowPoseGoal`.
-- `models/gen_unicorn_model.py`, `models/gen_baby_unicorn_model.py` — front-leg
-  rear pose in `setAngles`; generic bound to `HornedEntity`. Regenerate both.
+- `models/gen_unicorn_model.py`, `models/gen_baby_unicorn_model.py` — legs split
+  at the knee; the articulated rear pose in `setAngles`; generic bound to
+  `HornedEntity`. Regenerate both, then repaint with `gen_texture.py`.
 - `models/modelgen.py` — an `entity_bound` spec key, so narrowing the generic is a
-  generator change and not a hand-edit of generated source.
+  generator change and not a hand-edit of generated source; a `"parent"` key for
+  child parts; an `"imports"` key for what `setAngles` needs beyond the stock set.
 - `client/render/UnicornEntityRenderer.kt`,
   `client/render/BabyUnicornEntityRenderer.kt` — reparented onto a shared
   `HornedEntityRenderer` that carries the rear rotation.
@@ -166,7 +214,13 @@ New:
 Motes (style 0) spawn from `HornedEntity.tick()` on the client, alongside the
 existing sparkle code, sampling `RainbowArc`.
 
-Three things the plan got wrong, corrected as built:
+Four things the plan got wrong, corrected as built:
+
+**The rear does not turn about the feet.** This document said the entity origin
+"sits at the feet, so the unicorn pivots up onto its hind hooves the way a real
+rear works." Both halves are wrong: the origin is at ground level under the
+barrel's *centre*, and a rear turns about the hip, not the hooves. See *The rear,
+rebuilt*.
 
 **The arc bows upward.** This document called it a sagging catenary throughout. A
 rainbow is not a hanging rope. `RainbowArc.point` uses `4t(1-t)`, which peaks at 1
@@ -209,25 +263,44 @@ that the thing needing visual verification is small and isolated each time.
    free: the motes run when the style is not `RIBBON`, the ribbon when it is not
    `MOTES`. Confirm three consecutive activations produce three different styles.
 
-Phase 3 is the one to expect trouble in. The rear rotation exists in two places —
-the renderer's matrix stack and `hornTip`'s trigonometry — and they must agree.
-The sparkle halo is the tell-tale.
+Phase 3 was the one to expect trouble in, and it delivered: it was built, seen in
+game, found wrong, and rebuilt from the joints up. The rear transform exists in two
+places — the renderer's matrix stack and `hornTip`'s trigonometry — and they must
+agree. The sparkle halo is the tell-tale. `tmp/check_rear.py` is the cheaper one.
 
 ## Verifying
 
-Nothing here has been seen in game. `compileKotlin` passes, which pins the Yarn
-names and says nothing about whether any of it looks right. The list below is what
-a `runClient` session is for. To force the effect, set `ACTIVATION_CHANCE` to 1.0f
-and `COOLDOWN_TICKS` to 0 in `RainbowPairing`, then summon two unicorns about ten
-blocks apart and face them at each other.
+**Nothing here has been seen in game.** `compileKotlin` passes, which pins the Yarn
+names and says nothing about whether any of it looks right.
+
+The rear alone has been checked two ways short of that, both in `tmp/`:
+
+- `tmp/check_rear.py` replicates the renderer's matrix chain, the model's joint
+  angles, and `hornTip`'s trigonometry *independently*, then asks whether the hind
+  hooves land on `y = 0` and whether the two horn-tip derivations agree. They do:
+  hoof height is exactly zero at every point in the ramp for both models, with no
+  fore-aft slide, and the two horn tips agree to floating point including the nod.
+  Note this validates the **maths**, not the Kotlin — the constants were copied
+  across by hand, so it cannot catch a typo in a `const val`.
+- `tmp/render_rear.py` builds the posed model out of `GROUPS` and renders it against
+  a ground plane. That is what caught the tail swinging forward under the belly. The
+  side camera must stay exactly level, or the ground slab opens into a band and any
+  hoof looks like it is inside it.
+
+The list below is still what a `runClient` session is for. To force the effect, set
+`ACTIVATION_CHANCE` to 1.0f and `COOLDOWN_TICKS` to 0 in `RainbowPairing`, then
+summon two unicorns about ten blocks apart and face them at each other.
 
 - **The horn sparkles while reared.** The single most informative check, and the
   reason phase 3 came before any rainbow. The halo is known-good and already tracks
-  the tip, so if the renderer's rear rotation and `hornTip`'s disagree in sign or
-  magnitude, the sparkle cloud visibly detaches from the horn the moment a unicorn
-  rears. If it stays glued, both rotations are right and the arc's anchors are too.
-- **The rear angle**, guessed at 40 degrees. Too far and the barrel clips the ground
-  behind; too little and it reads as a stumble.
+  the tip, so if the renderer's rear transform and `hornTip`'s disagree in sign,
+  magnitude, or *order* — rotate about the un-sunk hip, then sink — the sparkle
+  cloud visibly detaches from the horn the moment a unicorn rears. If it stays
+  glued, both are right and the arc's anchors are too.
+- **The rear angle**, guessed at 40 degrees, and the **sink**, guessed at 3px of the
+  adult's 14. The sink is the dial that sets how hard the hocks break: `delta =
+  acos(1 - sink/leg)`, so 3px gives 38 degrees. Raise it and the unicorn squats.
+- **Whether the paw reads as pawing** or as a twitch. `PAW_RATE` and `PAW_SWING`.
 - **Mote density**, one per four blocks of arc per tick. Whether that reads as a
   rainbow at both 8 and 24 blocks.
 - **Ribbon winding.** Every quad is emitted twice, so it should be visible from all

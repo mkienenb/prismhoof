@@ -5,11 +5,13 @@ two bipeds in this repo.
 Frame is the project's usual one: y grows downward, ground is y=24, and the
 model faces -z. The horse-shaped decisions:
 
-- Neck, skull, horn and mane are a single part hinged at the withers, because
-  modelgen only emits root children -- there is no nesting -- and a head that
-  is not a child of the neck cannot follow it. Vanilla's horse groups them the
-  same way, so `head.pitch` swings the whole neck and the animal grazes for
-  free.
+- Neck, skull, horn and mane are a single part hinged at the withers. modelgen
+  can nest parts, but vanilla's horse groups these the same way, so `head.pitch`
+  swings the whole neck and the animal grazes for free. Splitting them would buy
+  a neck that bends, and cost `HornedEntity.hornTip` a second joint to re-derive.
+- Each leg *is* split: a `leg*` femur with a `leg*Lower` cannon hung off it at
+  the knee. A rear needs a hock that bends, and a bend needs a joint. The lower
+  part overlaps a pixel up into the upper so the corner never opens as it folds.
 - The neck is a two-box staircase rather than a rotated cuboid. ModelTransform
   gets only a pivot from modelgen, and any base rotation set in setAngles is
   clobbered the moment look-tracking assigns `head.pitch`. Stepping the boxes
@@ -111,43 +113,81 @@ GROUPS = {
     # a leg flush with an end cap shares that cap's plane and z-fights across
     # the whole shoulder. Legs are 1px proud of the barrel's sides, as a
     # horse's are.
+    #
+    # Each leg is two parts. The femur hangs off root at the hip (y=10); the
+    # cannon hangs off the femur at the knee (y=17), which puts the joint at the
+    # midpoint of a 14px leg -- so the two segments are equal, and the hock angle
+    # that reaches a given hip height is symmetric. setAngles leans on that.
+    #
+    # The cannon starts a pixel *above* its own pivot, buried inside the 4px-wide
+    # femur (it is only 3px wide), the same trick the femur uses at the shoulder.
+    # A cannon that began exactly at the joint would open a wedge of daylight at
+    # the front of the knee the moment it folded.
     "legFrontLeft": {
         "rp": (-3.0, 10.0, -5.0),
         "boxes": [
             # Starts a pixel above the pivot, sunk into the barrel, so swinging
             # the leg never opens a gap at the shoulder.
             ("upper", (-2, -1, -2), (4, 8, 4), 0.0),
-            ("lower", (-1.5, 7, -1.5), (3, 6, 3), -EPS),
+        ],
+    },
+    "legFrontLeftLower": {
+        "parent": "legFrontLeft",
+        "rp": (0.0, 7.0, 0.0),
+        "boxes": [
+            ("lower", (-1.5, -1, -1.5), (3, 7, 3), -EPS),
             # Bottom face lands exactly on y=24. The cannon bone above it ends
             # a pixel inside, so it has no visible cap.
-            ("hoof", (-2, 12, -2), (4, 2, 4), -2 * EPS),
+            ("hoof", (-2, 5, -2), (4, 2, 4), -2 * EPS),
         ],
     },
     "legFrontRight": {
         "rp": (3.0, 10.0, -5.0),
         "boxes": [
             ("upper", (-2, -1, -2), (4, 8, 4), 0.0),
-            ("lower", (-1.5, 7, -1.5), (3, 6, 3), -EPS),
-            ("hoof", (-2, 12, -2), (4, 2, 4), -2 * EPS),
+        ],
+    },
+    "legFrontRightLower": {
+        "parent": "legFrontRight",
+        "rp": (0.0, 7.0, 0.0),
+        "boxes": [
+            ("lower", (-1.5, -1, -1.5), (3, 7, 3), -EPS),
+            ("hoof", (-2, 5, -2), (4, 2, 4), -2 * EPS),
         ],
     },
     "legBackLeft": {
         "rp": (-3.0, 10.0, 5.0),
         "boxes": [
             ("upper", (-2, -1, -2), (4, 8, 4), 0.0),
-            ("lower", (-1.5, 7, -1.5), (3, 6, 3), -EPS),
-            ("hoof", (-2, 12, -2), (4, 2, 4), -2 * EPS),
+        ],
+    },
+    "legBackLeftLower": {
+        "parent": "legBackLeft",
+        "rp": (0.0, 7.0, 0.0),
+        "boxes": [
+            ("lower", (-1.5, -1, -1.5), (3, 7, 3), -EPS),
+            ("hoof", (-2, 5, -2), (4, 2, 4), -2 * EPS),
         ],
     },
     "legBackRight": {
         "rp": (3.0, 10.0, 5.0),
         "boxes": [
             ("upper", (-2, -1, -2), (4, 8, 4), 0.0),
-            ("lower", (-1.5, 7, -1.5), (3, 6, 3), -EPS),
-            ("hoof", (-2, 12, -2), (4, 2, 4), -2 * EPS),
+        ],
+    },
+    "legBackRightLower": {
+        "parent": "legBackRight",
+        "rp": (0.0, 7.0, 0.0),
+        "boxes": [
+            ("lower", (-1.5, -1, -1.5), (3, 7, 3), -EPS),
+            ("hoof", (-2, 5, -2), (4, 2, 4), -2 * EPS),
         ],
     },
 }
+
+# Hip pivot (y=10) to the ground (y=24). setAngles derives the hock angle from
+# this and HornedEntity's sink; it is pure geometry, so it lives with the boxes.
+LEG_PX = 24.0 - GROUPS["legBackLeft"]["rp"][1]
 
 # The barrel alone is a 48px-wide rect; a 64px atlas would shelf it alone and
 # stack everything else beneath it, wasting most of a 128px-tall texture.
@@ -167,6 +207,15 @@ SET_ANGLES = [
     "legBackRight.pitch = swing * LEG_SWING * limbDistance",
     "legFrontRight.pitch = -swing * LEG_SWING * limbDistance",
     "legBackLeft.pitch = -swing * LEG_SWING * limbDistance",
+    "",
+    "// Knees and hocks stay locked through the gait; only the rear folds them.",
+    "// They are still assigned every frame, because one model instance serves",
+    "// every unicorn on screen -- a knee left folded by the last entity rendered",
+    "// would ride along onto the next one.",
+    "legFrontLeftLower.pitch = 0.0f",
+    "legFrontRightLower.pitch = 0.0f",
+    "legBackLeftLower.pitch = 0.0f",
+    "legBackRightLower.pitch = 0.0f",
     "",
     "// The barrel rises and falls twice per stride -- once per diagonal",
     "// beat. Legs keep their own pivots, so the hooves stay planted.",
@@ -191,21 +240,64 @@ SET_ANGLES = [
     "head.roll = idle * 0.05f",
     "body.roll = idle * 0.01f",
     "",
-    "// Rearing, while a rainbow runs. The renderer swings the whole model about",
-    "// the feet -- head, tail and legs all hang off root rather than off body, so",
-    "// there is no single part here that could do it. What is left is the legs:",
-    "// front ones would otherwise point straight out ahead of the chest, so",
-    "// counter-rotate them most of the way back down, staggered so the pair does",
-    "// not read as one welded limb. The tail drops clear of the ground the barrel",
-    "// is now leaning over.",
+    "// Rearing, while a rainbow runs. The renderer has already swung the whole",
+    "// model backward about the hip by `theta` and dropped it by `sink` -- head,",
+    "// tail and legs all hang off root rather than off body, so no single part",
+    "// here could have done it. What is left is to pose the joints against it.",
+    "//",
+    "// The one identity to keep in mind: a segment pitched by p in model space",
+    "// ends up leaning (p - theta) backward in the world, because the model is",
+    "// already tipped by theta. Every angle below is written as theta plus the",
+    "// world lean it is meant to end at, so it reads as the pose you see.",
     "val rear = entity.rearAmount(1.0f)",
     "if (rear > 0.0f) {",
-    "    val rearRad = rear * REAR_MAX_RAD",
-    "    legFrontLeft.pitch = rearRad * FRONT_LEG_TUCK",
-    "    legFrontRight.pitch = rearRad * (FRONT_LEG_TUCK - FRONT_LEG_STAGGER)",
-    "    legBackLeft.pitch = rearRad * BACK_LEG_BEND",
-    "    legBackRight.pitch = rearRad * BACK_LEG_BEND",
-    "    tail.pitch = TAIL_LIFT - rearRad * TAIL_DROP",
+    "    val theta = rear * HornedEntity.REAR_MAX_RADIANS",
+    "",
+    "    // Hind legs, and the whole reason the leg is two parts. The hip finishes",
+    "    // (LEG_PX - sink) above the ground, and two equal segments span exactly",
+    "    // that when each sits `delta` off the vertical -- femur behind it, cannon",
+    "    // in front. So the hock breaks, the croup sits down, and the hoof stays",
+    "    // planted directly under the hip for every value of rear rather than only",
+    "    // at the two ends of the ramp.",
+    "    val sink = entity.rearSinkPixels() * rear",
+    "    val delta = acos((1.0f - sink / LEG_PX).coerceIn(-1.0f, 1.0f))",
+    "    legBackLeft.pitch = theta + delta",
+    "    legBackRight.pitch = theta + delta",
+    "    legBackLeftLower.pitch = -2.0f * delta",
+    "    legBackRightLower.pitch = -2.0f * delta",
+    "",
+    "    // Front legs hang clear of the ground and paw at the air, a third of a",
+    "    // cycle apart so the pair never reads as one welded limb. The paw rides",
+    "    // on top of the fold rather than replacing it, so the knee stays bent",
+    "    // through the whole stroke.",
+    "    val pawL = MathHelper.cos(animationProgress * PAW_RATE)",
+    "    val pawR = MathHelper.cos(animationProgress * PAW_RATE + PAW_OFFSET)",
+    "    legFrontLeft.pitch = theta - rear * (FORE_LEAN + pawL * PAW_SWING)",
+    "    legFrontRight.pitch = theta - rear * (FORE_LEAN + pawR * PAW_SWING)",
+    "    legFrontLeftLower.pitch = rear * (FORE_FOLD + pawL * PAW_FOLD)",
+    "    legFrontRightLower.pitch = rear * (FORE_FOLD + pawR * PAW_FOLD)",
+    "",
+    "    // The barrel sways and breathes on clocks that share no period, so ten",
+    "    // seconds of holding never settles into a loop the eye can catch.",
+    "    val sway = MathHelper.cos(animationProgress * SWAY_RATE) * rear",
+    "    body.yaw = sway * SWAY_YAW",
+    "    body.roll = sway * SWAY_ROLL",
+    "    body.pivotY = MathHelper.cos(animationProgress * BREATH_RATE) * BREATH * rear",
+    "",
+    "    // Back to exactly what HornedEntity.hornTip assumes: the aimed head, plus",
+    "    // the nod it shares with us. The graze idle above would otherwise swing the",
+    "    // horn through angles hornTip cannot see, and the arc would anchor off the",
+    "    // tip while looking almost right.",
+    "    head.yaw = headYaw * DEG_TO_RAD",
+    "    head.pitch = headPitch * DEG_TO_RAD + entity.rearNod(animationProgress, rear)",
+    "    head.roll = 0.0f",
+    "",
+    "    // The tail obeys the same identity as the legs, and it is the one place",
+    "    // forgetting it is obvious: a pitch of TAIL_LIFT alone leans (TAIL_LIFT -",
+    "    // theta) *forward* once the body is up, swinging the tuft under the belly",
+    "    // and through the hind legs. Adding theta holds it vertical; TAIL_STREAM",
+    "    // then carries it back, clear of the croup that has just dropped behind.",
+    "    tail.pitch = theta + TAIL_LIFT + rear * TAIL_STREAM",
     "}",
 ]
 
@@ -216,13 +308,21 @@ CONSTS = [
     f"const val TAIL_Y = {TAIL_Y}f  // the dock; tail.rp.y",
     "const val TAIL_LIFT = 0.15f  // carried a little away from the croup",
     "",
-    "// 40 deg, matching HornedEntity.REAR_MAX_DEGREES. Duplicated because a",
-    "// const val cannot compute a conversion, and nothing links the two.",
-    "const val REAR_MAX_RAD = 0.6981f",
-    "const val FRONT_LEG_TUCK = 0.55f  // of the rear angle, folded back under",
-    "const val FRONT_LEG_STAGGER = 0.18f  // so the forelegs are not welded",
-    "const val BACK_LEG_BEND = 0.15f  // hocks give a little under the load",
-    "const val TAIL_DROP = 0.45f",
+    "// The rear. The lean itself is HornedEntity.REAR_MAX_RADIANS -- read from",
+    "// there, not copied, because every angle below is measured against it.",
+    f"const val LEG_PX = {LEG_PX}f  // hip pivot to the ground, over two segments",
+    "const val FORE_LEAN = 0.35f  // forearm, ahead of world vertical",
+    "const val FORE_FOLD = 1.75f  // knee, folding the hoof up and back",
+    "const val PAW_SWING = 0.28f  // how far the paw carries the forearm",
+    "const val PAW_FOLD = 0.40f  // and how much the knee opens with it",
+    "const val PAW_RATE = 0.33f",
+    "const val PAW_OFFSET = 2.1f  // a third of a cycle between the two forelegs",
+    "const val SWAY_RATE = 0.07f",
+    "const val SWAY_YAW = 0.10f",
+    "const val SWAY_ROLL = 0.05f",
+    "const val BREATH_RATE = 0.19f  // no common period with SWAY_RATE",
+    "const val BREATH = 0.4f  // pixels; the barrel only, so no seam opens",
+    "const val TAIL_STREAM = 0.30f  // behind vertical, once the rear is up",
 ]
 
 SPEC = {
@@ -232,6 +332,8 @@ SPEC = {
     "layer_path": "unicorn",
     # setAngles asks the entity how far into its rear it is.
     "entity_bound": "org.gamenet.minecraft.robot.entity.HornedEntity",
+    # The hock angle is an arccos of the sink; MathHelper has no acos.
+    "imports": ["kotlin.math.acos"],
     "source": "models/unicorn.blend (previewed) and the box spec",
     "script": "models/gen_unicorn_model.py",
     "tex_w": TEX_W,
@@ -253,6 +355,10 @@ HUES = {
     "legFrontRight": 0.60,
     "legBackLeft": 0.60,
     "legBackRight": 0.60,
+    "legFrontLeftLower": 0.60,
+    "legFrontRightLower": 0.60,
+    "legBackLeftLower": 0.60,
+    "legBackRightLower": 0.60,
 
     "head.horn_base": (0.13, 0.70),
     "head.horn_mid": (0.13, 0.70),
@@ -264,10 +370,13 @@ HUES = {
     "head.eye_l": (0.75, 0.55),
     "head.eye_r": (0.75, 0.55),
 
-    "legFrontLeft.hoof": (0.75, 0.40),
-    "legFrontRight.hoof": (0.75, 0.40),
-    "legBackLeft.hoof": (0.75, 0.40),
-    "legBackRight.hoof": (0.75, 0.40),
+    # The hooves live in the lower part now, not the leg. `hue_of` looks up
+    # "group.box" verbatim, so a stale "legFrontLeft.hoof" would match nothing
+    # and the hooves would silently render coat-coloured.
+    "legFrontLeftLower.hoof": (0.75, 0.40),
+    "legFrontRightLower.hoof": (0.75, 0.40),
+    "legBackLeftLower.hoof": (0.75, 0.40),
+    "legBackRightLower.hoof": (0.75, 0.40),
 }
 
 PAINT = {"sat": 0.12, "light_sat": 0.06, "v_base": 0.82, "v_span": 0.08}

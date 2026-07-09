@@ -26,7 +26,45 @@ abstract class HornedEntity(
     type: EntityType<out HornedEntity>,
     world: World,
     private val horn: Horn,
+    private val rearSpec: Rear,
 ) : PathAwareEntity(type, world) {
+
+    /**
+     * The geometry of a rear, shared by the renderer, the model, and [hornTip].
+     *
+     * The model turns about the **hip**, not the entity origin and not the hind
+     * hooves. Turning about the origin buries the hind hooves in the ground, which
+     * is what the first attempt did. Turning about the hooves is worse than it
+     * sounds: the hip then swings a hand's width backward, and the only hind-leg
+     * pose that still reaches the planted hoof is one slanting steeply forward --
+     * a horse on a collapsing stool, not a rear.
+     *
+     * Turning about the hip instead leaves it exactly where it was, drops it by
+     * [sink], and lets the hind legs bend to reach straight down. See the hock
+     * derivation in the generated `setAngles`.
+     *
+     * All three distances are in blocks.
+     */
+    data class Rear(
+        /** The hip pivot, above the hooves. */
+        val pivotUp: Double,
+        /** The hip pivot, behind the entity's centre along its facing. */
+        val pivotBack: Double,
+        /** How far the hip drops at a full rear, as the hocks fold under it. */
+        val sink: Double,
+    )
+
+    /** The pivot and sink, for the renderer's matrix. */
+    fun rearGeometry(): Rear = rearSpec
+
+    /**
+     * [Rear.sink] in model pixels, for the generated `setAngles`.
+     *
+     * The model works in pixels and the entity in blocks, and the hock angle is
+     * derived from the sink -- so it has to cross the unit boundary somewhere.
+     * Here, once, rather than as a second constant that can drift.
+     */
+    fun rearSinkPixels(): Float = (rearSpec.sink * 16.0).toFloat()
 
     /**
      * Where a horn tip sits, and how it sparkles.
@@ -165,6 +203,23 @@ abstract class HornedEntity(
     }
 
     /**
+     * Extra head pitch while rearing: nose lifted, and a slow nod on top.
+     *
+     * Lives here rather than in the generated `setAngles` because the horn hangs
+     * off the head, so [hornTip] has to add exactly the same angle. Two copies of
+     * a cosine would drift the instant either was tuned, and the arc would anchor
+     * off the tip. [animationProgress] is `age + tickDelta`, which is what
+     * `setAngles` is handed; [rear] is [rearAmount] at the same instant.
+     *
+     * Negative is nose-up: pitch grows downward, as the entity's own does.
+     */
+    fun rearNod(animationProgress: Float, rear: Float): Float {
+        if (rear <= 0.0f) return 0.0f
+        val nod = MathHelper.cos(animationProgress * NOD_RATE) * NOD_AMPLITUDE
+        return rear * (REAR_HEAD_LIFT + nod)
+    }
+
+    /**
      * Where this entity's horn tip sits in world space.
      *
      * [tickDelta] interpolates position and rotation between the previous tick and
@@ -186,10 +241,13 @@ abstract class HornedEntity(
 
         // ...but the horn hangs off the head, which look-tracking aims with
         // headYaw/pitch. Pitching down by p carries the tip forward and lowers it.
+        // While rearing the head lifts too, and `setAngles` adds the identical
+        // rearNod to head.pitch -- if these two disagree the tip drifts off the horn.
+        val rear = rearAmount(tickDelta)
         val headRad = MathHelper.lerpAngleDegrees(tickDelta, prevHeadYaw, headYaw) *
             MathHelper.RADIANS_PER_DEGREE
         val pitchRad = MathHelper.lerpAngleDegrees(tickDelta, prevPitch, pitch) *
-            MathHelper.RADIANS_PER_DEGREE
+            MathHelper.RADIANS_PER_DEGREE + rearNod(age + tickDelta, rear)
         val cosP = MathHelper.cos(pitchRad)
         val sinP = MathHelper.sin(pitchRad)
         val forward = horn.hornForward * cosP + horn.hornUp * sinP
@@ -201,20 +259,27 @@ abstract class HornedEntity(
             baseZ + MathHelper.cos(headRad) * forward,
         )
 
-        // Rearing rotates the whole model about the feet, and carries the horn with
-        // it -- a 40 degree rear moves an adult's tip by most of a block. The
-        // renderer does this with a matrix it never shares, so redo it here.
-        val rear = rearAmount(tickDelta)
+        // Rearing turns the whole model about the hip and then drops it by `sink`,
+        // carrying the horn with it -- a 40 degree rear moves an adult's tip by most
+        // of a block. The renderer does this with a matrix it never shares, so redo
+        // it here, and in the same order: rotate about the un-sunk hip, then sink.
         if (rear == 0.0f) return tip
-        return rearRotate(tip, Vec3d(px, py, pz), bodyRad, rear * REAR_MAX_RADIANS)
+        // The hip sits above and behind the entity's centre. Behind is -forward, and
+        // forward is (-sin yaw, 0, cos yaw).
+        val pivot = Vec3d(
+            px + MathHelper.sin(bodyRad) * rearSpec.pivotBack,
+            py + rearSpec.pivotUp,
+            pz - MathHelper.cos(bodyRad) * rearSpec.pivotBack,
+        )
+        val swung = rearRotate(tip, pivot, bodyRad, rear * REAR_MAX_RADIANS)
+        return swung.subtract(0.0, rear * rearSpec.sink, 0.0)
     }
 
     /**
      * Swing [point] up and back about the entity's lateral axis, as a rear does.
      *
-     * The pivot is the entity's position, which sits at its feet -- a real rear
-     * turns about the hind hooves. The axis is the body's lateral, so this rotates
-     * in the plane the unicorn is facing along and not in some world-aligned one.
+     * The axis is the body's lateral, so this rotates in the plane the unicorn is
+     * facing along and not in some world-aligned one.
      *
      * The sign is the trap. Here the lateral axis is `(cos yaw, 0, sin yaw)`, whose
      * cross product with the forward vector points *down*, so a positive rotation
@@ -286,14 +351,24 @@ abstract class HornedEntity(
         /**
          * How far back a rearing unicorn leans, and how long it takes to get there.
          *
-         * The generated models carry this angle again as a radian constant, because
-         * `setAngles` tucks the front legs against it and `const val` cannot compute.
-         * Change it here and in `models/gen_*_model.py`, or the legs will tuck for a
-         * rear the body is no longer doing. Nothing links them.
+         * Both generated models read [REAR_MAX_RADIANS] straight off this companion
+         * rather than carrying their own copy: `setAngles` poses every joint against
+         * the body's lean, and an earlier version that duplicated the angle as a
+         * `const val` in each model was one edit away from legs folding for a rear
+         * the body was no longer doing.
          */
         const val REAR_MAX_DEGREES = 40.0f
         const val REAR_MAX_RADIANS = 0.6981317f
         const val REAR_RAMP_TICKS = 20.0f
+
+        /**
+         * The head while reared: nose lifted, plus a nod slow enough to read as
+         * breathing rather than as a tic. See [rearNod]; `setAngles` and [hornTip]
+         * both go through it, so these live here and not in the models.
+         */
+        private const val REAR_HEAD_LIFT = -0.20f
+        private const val NOD_RATE = 0.09f
+        private const val NOD_AMPLITUDE = 0.06f
 
         /** One mote per this many blocks of arc, per tick. Tuned by eye. */
         private const val BLOCKS_PER_MOTE = 4.0
