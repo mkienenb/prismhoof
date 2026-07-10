@@ -50,6 +50,13 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
     private var runSamples = 0
 
     /**
+     * Everything this charge has already gored, so nothing is gored twice. Keyed per
+     * entity; see [ChargeHitSet]. Cleared at [start] and again at [finish], so it never
+     * carries a victim from one charge into the next.
+     */
+    private val hitSet = ChargeHitSet()
+
+    /**
      * Every leg of this pose is exactly its authored length, so `tick` must run on every
      * tick and not on every other one. Without this the 65-tick charge takes 130.
      */
@@ -73,6 +80,7 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
     override fun start() {
         finished = false
         runSamples = 0
+        hitSet.clear()
         // A charge that runs its length skids. Only a wall says otherwise, and it says so
         // during the run -- so the default has to be re-established here and not at the end
         // of the last charge, which may have been torn down by preemption without ever
@@ -166,6 +174,11 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
      * still falls. Only the ground plane is driven.
      */
     private fun run(elapsed: Int): Int {
+        // The horn earns its keep. Everything alive in the box takes damage once, and the
+        // run does not so much as slow for it -- the hit set is consulted and updated, and
+        // the velocity below is written regardless.
+        strikeHornBox()
+
         entity.navigation.stop()
         entity.bodyYaw = headingYaw
         entity.headYaw = headingYaw
@@ -207,6 +220,38 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
             return Charge.RECOVERY_BEGINS
         }
         return elapsed + 1
+    }
+
+    /**
+     * Damage everything alive in the horn box that this charge has not already hit.
+     *
+     * The box is [HornedEntity.hornBox] -- the very box the debug overlay draws, so a
+     * visible mismatch would be a bug in one place, not two. Every victim is tested against
+     * the shared [AttackExemption] (a herd does not gore itself) and keyed into [hitSet] by
+     * id, so each is struck at most once across the whole run however many ticks it sits in
+     * the box.
+     *
+     * The damage is attributed to the unicorn through [Entity.getDamageSources]'s
+     * `mobAttack`, so death messages, kill credit and the victim's own retaliation all work
+     * -- collateral and target alike. Dealing it angers nothing: nothing here touches the
+     * unicorn's target or awareness, and anger is a thing a unicorn acquires from damage it
+     * *receives*, which arrives with the `undead-hostility-and-anger` phase.
+     *
+     * The amount is [AttackProfile.chargeDamage], read off the entity's profile -- six for
+     * an adult, one for a foal -- never branched on its type.
+     */
+    private fun strikeHornBox() {
+        val box = entity.hornBox(1.0f)
+        val amount = entity.attackProfile.chargeDamage
+        val source = entity.damageSources.mobAttack(entity)
+        val victims = entity.world.getEntitiesByClass(LivingEntity::class.java, box) {
+            it !== entity
+        }
+        for (victim in victims) {
+            if (hitSet.claim(victim.id, AttackExemption.isExempt(victim))) {
+                victim.damage(source, amount)
+            }
+        }
     }
 
     /** How a run stopped before its thirty ticks were up, if it did. */
@@ -298,6 +343,8 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
         }
         entity.attackLockout = AttackSelector.GLOBAL_LOCKOUT_TICKS
         entity.navigation.stop()
+        // The set clears when the pose ends, so no victim is carried into the next charge.
+        hitSet.clear()
     }
 
     /** True if a heading could be taken. A target standing inside us has no bearing. */

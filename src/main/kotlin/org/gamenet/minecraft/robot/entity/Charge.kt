@@ -116,6 +116,17 @@ object Charge {
     const val HORN_BOX_MARGIN = 0.15
 
     /**
+     * Horn damage a charge deals, in half-hearts, by animal.
+     *
+     * The two numbers are the whole adult/foal difference in the strike, and they are read
+     * off the entity's [AttackProfile] -- never off its type. An adult skewers for three
+     * hearts; a foal's horn is a nub and barely dents. A collateral hit deals exactly what
+     * a targeted one does: the horn does not know which entity it meant to run through.
+     */
+    const val ADULT_CHARGE_DAMAGE = 6.0f
+    const val FOAL_CHARGE_DAMAGE = 1.0f
+
+    /**
      * The narrowest target the charge is meant to catch, in blocks: a vanilla endermite or
      * silverfish, both 0.4 wide -- the thinnest hostile hitboxes in 1.21.1. Read only to
      * state the anti-tunneling invariant below; nothing consumes it at runtime.

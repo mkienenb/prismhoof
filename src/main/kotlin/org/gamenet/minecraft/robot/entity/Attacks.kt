@@ -37,11 +37,48 @@ enum class Attack(val pose: Pose, val cooldownTicks: Int) {
  * Only [Attack.CHARGE] is implemented. The other two are legal geometry with no goal
  * behind them yet, so no profile names them.
  */
-data class AttackProfile(val moves: Set<Attack>) {
+data class AttackProfile(
+    val moves: Set<Attack>,
+    /**
+     * Horn damage a charge from this profile deals. The adult/foal difference lives here,
+     * on the profile, so the strike reads a number rather than asking which animal it is
+     * standing in. See [Charge.ADULT_CHARGE_DAMAGE].
+     */
+    val chargeDamage: Float = 0.0f,
+) {
     companion object {
-        /** Throws nothing. The default, and what a foal still has. */
+        /** Throws nothing, and deals nothing. The default for any entity with no kit. */
         val NONE = AttackProfile(emptySet())
+
+        /** The adult unicorn: it charges, and its horn skewers. */
+        val ADULT = AttackProfile(setOf(Attack.CHARGE), Charge.ADULT_CHARGE_DAMAGE)
+
+        /**
+         * The foal: no charge in its move set yet, but its horn's damage is already
+         * settled so the `foal` phase has one number less to invent. Named here rather
+         * than reusing [NONE] so a foal that later gains the charge deals its own [1],
+         * not the adult's six.
+         */
+        val FOAL = AttackProfile(emptySet(), Charge.FOAL_CHARGE_DAMAGE)
     }
+}
+
+/**
+ * Who a horned entity's attacks pass through unharmed.
+ *
+ * Shared -- the charge consults it now, and the stomp and the kick will consult the very
+ * same predicate when they land, so a herd cannot gore itself and all three attacks agree
+ * on who is kin. The rule is membership in the herd, which is exactly [HornedEntity] (the
+ * base of both the adult and the foal) and nothing else. A player or a vanilla mob caught
+ * in an attack volume is *not* exempt; running them through is the intended, indiscriminate
+ * behavior.
+ *
+ * The type test lives in one place so a later herd member is spared by every attack at
+ * once. Its in-world behavior is pinned by a gametest, since a bare `is` check cannot be
+ * exercised without spawning the entities it discriminates between.
+ */
+object AttackExemption {
+    fun isExempt(target: Entity): Boolean = target is HornedEntity
 }
 
 /**

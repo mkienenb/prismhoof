@@ -19,6 +19,13 @@ import net.minecraft.world.World
 class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
     HornedEntity(type, world, HORN, REAR, SWIM_SINK, DAZE) {
 
+    /**
+     * No charge yet -- its move set is empty until the `foal` phase -- but its horn's
+     * damage is already settled at one. A property on the profile, not a type check: the
+     * strike reads the number and never asks whether it is a foal.
+     */
+    override val attackProfile = AttackProfile.FOAL
+
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))
         // See UnicornEntity: above wander and look, so the pose holds the anchors.

@@ -17,8 +17,8 @@ import net.minecraft.world.World
 class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
     HornedEntity(type, world, HORN, REAR, SWIM_SINK, DAZE) {
 
-    /** An adult charges. The stomp and the kick arrive with their own goals. */
-    override val attackProfile = AttackProfile(setOf(Attack.CHARGE))
+    /** An adult charges, and its horn skewers. The stomp and kick arrive with their goals. */
+    override val attackProfile = AttackProfile.ADULT
 
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))

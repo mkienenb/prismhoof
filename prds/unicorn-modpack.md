@@ -617,9 +617,11 @@ pack's core restore-colour verb rather than behind arbitrary material collection
 chain is tunable, but it must not require killing the guardian because siege is an equal
 route.
 
-**Roughly a dozen spells in v1, unorganised.** Break, bore, place, transmute, telekinesis,
-crafting-grid, heal-beam, rainbow, two attack spells, water-walk, jump. Schools are deferred
-to v2, at which point the seven hues become the organising axis retroactively.
+**The broader spellbook stays unorganised until after narrow v1.** Break, bore, place,
+transmute, telekinesis, crafting-grid, heal-beam, rainbow, two attack spells, water-walk,
+and jump are the expected early campaign verbs, but narrow v1 only commits to the spells
+called out in its release scope. Schools are deferred to v2, at which point the seven hues
+become the organising axis retroactively.
 
 **The first playable has break, place, and transmute foci, but not the crafting-grid
 spell.** Break, place, and transmute are separate spells from the start, even if the place
@@ -1526,6 +1528,37 @@ generation or block loss invalidates the original bell.
    reward state, and debug commands still agree across two clients.
 9. Break or replace the bell with operator tools in a test world, then use debug repair to
    rebind or deactivate the shrine without corrupting the source list.
+
+## V1 Release Scope
+
+V1 is narrow. It is the first coherent LAN-playable release, not the full campaign. It
+ships only the systems needed to prove the unicorn body, the no-hands interaction model,
+the corruption field, one campaign anchor, and one exploration shrine.
+
+V1 includes:
+
+- The full first playable milestone and its acceptance criteria.
+- The first guaranteed ruined-portal anchor, completable solo by combat or siege.
+- Spark bolt, the minor corrupted mob/shard loop, and the non-combat shard fallback needed
+  for the first anchor.
+- First-anchor cleansing as shared world progression.
+- The shared crafting-grid focus recipe unlock from first-anchor cleansing.
+- Exploration bell shrines in generated abandoned villages.
+- Operator/debug repair tools for corruption sources, prisms, anchors, shrines, protocol
+  mismatch, and recipe unlock state.
+- LAN-only packaging with pinned versions for Fabric API, Kotlin adapter, Sodium, Lithium,
+  and the unicorn mod, distributed through a shared filesystem or local git service.
+
+V1 does not include using the crafting-grid focus after it is unlocked. The unlock is the
+release endpoint and the bridge into the next milestone. Crafting-grid use, normal
+container telekinesis, hand-built output recontextualisation, and broader vanilla recipe
+access are post-v1 work.
+
+V1 also excludes campaign prism multiblocks, seven-hue economy, hue feeding, death cairns,
+death-corruption, full inventory telekinesis, co-op rainbow, solo heal beam as a general
+restoration tool, water-walk, raft, frost-walk, levitation, flight, deep bore upgrades,
+later anchor tiers, bespoke guardian variants, public Modrinth packaging, public minimaps,
+custom dimensions, Nether progression, and End progression.
 
 ## Out of Scope
 
