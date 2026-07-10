@@ -27,26 +27,28 @@ horn through a full charge and satisfy yourself that it is where the horn is.
 
 ## Acceptance criteria
 
-- [ ] A shared helper locates a body part in world space from a pivot, an offset, the body
+- [x] A shared helper locates a body part in world space from a pivot, an offset, the body
       yaw, the pose's tilt, and the pose's sink, and interpolates by `tickDelta`.
-- [ ] `hornTip()` is re-expressed in terms of that helper and its output is unchanged —
+- [x] `hornTip()` is re-expressed in terms of that helper and its output is unchanged —
       the horn sparkles do not move by a pixel.
-- [ ] The charge's horn box is derived from `hornTip()` and inflated by a small named
+- [x] The charge's horn box is derived from `hornTip()` and inflated by a small named
       forgiveness margin. The margin widens the box; it does not lengthen any window.
-- [ ] The box's width satisfies the anti-tunneling invariant: never narrower than the
+- [x] The box's width satisfies the anti-tunneling invariant: never narrower than the
       charge's per-tick advance (0.45 blocks) minus the narrowest target's width. A source
       comment states the invariant and says to sweep `hornTip(t-1)` to `hornTip(t)` if the
       margin is ever lost.
-- [ ] A debug overlay draws the horn box, gated behind the existing debug convention, and
+- [x] A debug overlay draws the horn box, gated behind the existing debug convention, and
       introduces no new item, command, or tester UI.
-- [ ] The overlay calls the shared geometry helper. `grep` finds no second copy of the
+- [x] The overlay calls the shared geometry helper. `grep` finds no second copy of the
       pivot-and-tilt math.
-- [ ] Kotest specs cover volume placement from the shared helper at representative body
+- [x] Kotest specs cover volume placement from the shared helper at representative body
       yaws, pitches and tilt amounts, including a full rear.
-- [ ] A gametest asserts the drawn box and the box the charge will test against are the same
+- [x] A gametest asserts the drawn box and the box the charge will test against are the same
       box.
 - [ ] In `runClient`: the drawn box sits on the horn tip through windup, through the whole
       gallop, and through the skid. It does not detach when the head drops.
+      <!-- NOTE: the overlay is gated behind `HornBoxDebugRenderer.FORCED_FOR_TESTING_DO_NOT_COMMIT`
+      (committed `false`); flip it to `true` in runClient to observe, then revert before committing. -->
 
 ## Out of scope for this phase
 
