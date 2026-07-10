@@ -116,6 +116,22 @@ object Charge {
     const val HORN_BOX_MARGIN = 0.15
 
     /**
+     * How far the horn box reaches **downward** past its symmetric floor, in blocks. This is a
+     * separate, vertical-only extent: during the head-dropped run the horn tip rides at roughly
+     * feet+1.37, so the symmetric [HORN_BOX_MARGIN] alone floors the box at feet+1.22 -- above a
+     * chicken (~0.7 tall) and a spider (~0.9 tall) standing on the same ground, which then run
+     * under it untouched. Dropping the floor by this much brings it to ~feet+0.32, well inside a
+     * 0.7- and a 0.9-tall AABB, while the ceiling stays at feet+1.52 so nothing a block or two up
+     * is newly caught.
+     *
+     * It is deliberately **not** folded into [HORN_BOX_MARGIN]: the anti-tunneling invariant below
+     * reads `2 * HORN_BOX_MARGIN` as a *horizontal* width against a tick of advance, and a
+     * vertical stretch must not perturb that check. [chargeHornBox] applies this as a second,
+     * Y-only stretch after the symmetric expand, so the horizontal box is byte-for-byte unchanged.
+     */
+    const val HORN_BOX_DOWN_EXTENT = 0.90
+
+    /**
      * Horn damage a charge deals, in half-hearts, by animal.
      *
      * The two numbers are the whole adult/foal difference in the strike, and they are read

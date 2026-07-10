@@ -885,10 +885,18 @@ abstract class HornedEntity(
  * [Charge.HORN_BOX_MARGIN] on every face.
  *
  * A top-level function on purpose, not a companion member: it reaches only [Box] and the
- * pure [Charge.HORN_BOX_MARGIN] constant, so a spec can build the box from a synthetic
- * [Vec3d] without booting a live [HornedEntity] (whose companion registers `DataTracker`
- * ids). [HornedEntity.hornBox] passes it [HornedEntity.hornTip]; `HornedEntitySpec` calls
- * it directly. `Box.expand` only grows the box, so the margin can never narrow it.
+ * pure [Charge.HORN_BOX_MARGIN]/[Charge.HORN_BOX_DOWN_EXTENT] constants, so a spec can build
+ * the box from a synthetic [Vec3d] without booting a live [HornedEntity] (whose companion
+ * registers `DataTracker` ids). [HornedEntity.hornBox] passes it [HornedEntity.hornTip];
+ * `HornedEntitySpec` calls it directly. `Box.expand` only grows the box, so the margin can
+ * never narrow it.
+ *
+ * The symmetric [Charge.HORN_BOX_MARGIN] expand is the horizontal box the anti-tunneling
+ * invariant reasons about; the downward reach is a **separate, Y-only** [Box.stretch] applied
+ * after it, so it lowers the floor to catch short mobs (chicken, spider) without touching the
+ * horizontal width or the ceiling. See [Charge.HORN_BOX_DOWN_EXTENT].
  */
 fun chargeHornBox(tip: Vec3d): Box =
-    Box(tip.x, tip.y, tip.z, tip.x, tip.y, tip.z).expand(Charge.HORN_BOX_MARGIN)
+    Box(tip.x, tip.y, tip.z, tip.x, tip.y, tip.z)
+        .expand(Charge.HORN_BOX_MARGIN)
+        .stretch(0.0, -Charge.HORN_BOX_DOWN_EXTENT, 0.0)
