@@ -12,7 +12,7 @@ import net.minecraft.entity.player.PlayerEntity
 import net.minecraft.world.World
 
 class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
-    HornedEntity(type, world, HORN, REAR) {
+    HornedEntity(type, world, HORN, REAR, SWIM_SINK) {
 
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))
@@ -56,6 +56,21 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
             // sitting down. One and a half gives -53.
             sink = 0.09375,      // 1.5 / 16
         )
+
+        // How far the model is drawn below the floating hitbox while paddling. See
+        // HornedEntity.tiltSink for why this exists at all.
+        //
+        // Buoyancy settles the entity with the waterline at its *origin*, which is
+        // the hooves -- so a part's height above the surface is just its height above
+        // the hooves, less this. That is measured, not derived: with no sink at all
+        // the hooves visibly dangle at the surface.
+        //
+        // The barrel runs 14px to 22px above the hooves. Sixteen pixels down puts the
+        // waterline a shade above its underside, so the barrel is awash and the legs
+        // are gone; the nose-up lean then lifts chest and neck clear and drives the
+        // croup under. Nine pixels was not enough by half: it left the whole barrel
+        // riding proud, which reads as a unicorn standing on the sea.
+        private const val SWIM_SINK = 1.0  // 16 / 16
 
         fun createUnicornAttributes(): DefaultAttributeContainer.Builder =
             MobEntity.createMobAttributes()

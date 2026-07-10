@@ -17,7 +17,7 @@ import net.minecraft.world.World
  * breeding or growth to hang it off. Summon it directly.
  */
 class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
-    HornedEntity(type, world, HORN, REAR) {
+    HornedEntity(type, world, HORN, REAR, SWIM_SINK) {
 
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))
@@ -59,6 +59,16 @@ class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
             // same angle.
             sink = 0.0625,       // 1 / 16
         )
+
+        // See UnicornEntity.SWIM_SINK: the waterline lands at the entity origin, so
+        // this is simply how far the barrel is pulled down toward it.
+        //
+        // The foal's barrel runs 10px to 15px above the hooves against the adult's
+        // 14px to 22px, so the two sinks are not a scaling of one another and cannot
+        // be derived from leg length or hip height -- only from where each barrel
+        // sits. Six pixels leaves this one awash at the same point on its own barrel
+        // that sixteen leaves the adult's.
+        private const val SWIM_SINK = 0.375  // 6 / 16
 
         // Fragile and quick, which is what being small buys you.
         fun createBabyUnicornAttributes(): DefaultAttributeContainer.Builder =

@@ -4,11 +4,18 @@ import net.minecraft.client.render.entity.EntityRendererFactory
 import net.minecraft.client.render.entity.MobEntityRenderer
 import net.minecraft.client.render.entity.model.EntityModel
 import net.minecraft.client.util.math.MatrixStack
+import net.minecraft.util.math.MathHelper
 import net.minecraft.util.math.RotationAxis
 import org.gamenet.minecraft.robot.entity.HornedEntity
 
 /**
- * Adds the rearing pose to a horned mob's renderer.
+ * Adds the leaning poses -- rearing, and paddling while afloat -- to a horned mob's
+ * renderer.
+ *
+ * They are one gesture at two amplitudes: nose up, about the hip. The renderer asks
+ * [HornedEntity.tiltRadians] for the sum rather than switching on which pose is
+ * running, because [HornedEntity.swimAmount] already yields to the rear and the two
+ * therefore cross-fade instead of stacking.
  *
  * The rear cannot be done in the model. `head`, `tail` and all four legs hang off
  * `root` rather than off `body`, so pitching `body` would rotate the barrel and
@@ -53,16 +60,18 @@ abstract class HornedEntityRenderer<T : HornedEntity, M : EntityModel<T>>(
     ) {
         super.setupTransforms(entity, matrices, animationProgress, bodyYaw, tickDelta, scale)
 
-        val rear = entity.rearAmount(tickDelta)
-        if (rear <= 0.0f) return
+        val tilt = entity.tiltRadians(tickDelta)
+        if (tilt <= 0.0f) return
 
         val spec = entity.rearGeometry()
         // Read bottom-up, as the matrix stack applies them: swing about the hip,
-        // then let the whole animal settle by `sink` along world down.
-        matrices.translate(0.0, -rear * spec.sink, 0.0)
+        // then let the whole animal settle by `sink` along world down. A rear sinks
+        // because its hocks fold; a paddle sinks because buoyancy floats the hitbox
+        // too high to look like swimming. See HornedEntity.tiltSink.
+        matrices.translate(0.0, -entity.tiltSink(tickDelta), 0.0)
         matrices.translate(0.0, spec.pivotUp, spec.pivotBack)
         matrices.multiply(
-            RotationAxis.POSITIVE_X.rotationDegrees(rear * HornedEntity.REAR_MAX_DEGREES),
+            RotationAxis.POSITIVE_X.rotationDegrees(tilt * MathHelper.DEGREES_PER_RADIAN),
         )
         matrices.translate(0.0, -spec.pivotUp, -spec.pivotBack)
     }

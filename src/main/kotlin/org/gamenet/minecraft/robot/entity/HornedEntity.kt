@@ -27,6 +27,11 @@ abstract class HornedEntity(
     world: World,
     private val horn: Horn,
     private val rearSpec: Rear,
+    /**
+     * How deep the model is drawn while paddling, in blocks. Purely a rendering
+     * offset -- see [tiltSink].
+     */
+    private val swimSink: Double,
 ) : PathAwareEntity(type, world) {
 
     /**
@@ -56,6 +61,38 @@ abstract class HornedEntity(
 
     /** The pivot and sink, for the renderer's matrix. */
     fun rearGeometry(): Rear = rearSpec
+
+    /**
+     * The total nose-up lean, in radians, from every pose that leans.
+     *
+     * Rearing and swimming are the same gesture at different amplitudes, turning
+     * about the same hip. Summing them here rather than letting each caller pick a
+     * branch is what lets the renderer, [hornTip] and the generated `setAngles` all
+     * ask one question and get one answer. [swimAmount] is already scaled by
+     * `1 - rearAmount`, so this sum is a crossfade and never exceeds the rear.
+     */
+    fun tiltRadians(tickDelta: Float): Float =
+        rearAmount(tickDelta) * REAR_MAX_RADIANS + swimAmount(tickDelta) * SWIM_MAX_RADIANS
+
+    /**
+     * How far the model drops, in blocks, from every pose that leans.
+     *
+     * The two sinks mean different things. The rear's is anatomy: the hind hooves
+     * stay planted and a folded leg is shorter than a straight one, so the croup
+     * genuinely sits down. The swim's is a lie told to the camera.
+     *
+     * Buoyancy floats the *hitbox*, and the hitbox is a box: it rides the surface
+     * with the entity origin -- the hooves -- near the waterline, which draws a
+     * unicorn standing on top of the sea. Nothing in a pose can fix that, because
+     * nothing in a pose moves the entity. So the model is drawn [swimSink] blocks
+     * below where the entity actually is, until the waterline crosses the barrel
+     * instead of the hooves. Collision, pathing and the shadow are all unmoved and
+     * still agree with the hitbox; only the eye is deceived, which is the whole job.
+     *
+     * [hornTip] subtracts the same value, so the sparkles come down with the horn.
+     */
+    fun tiltSink(tickDelta: Float): Double =
+        rearAmount(tickDelta) * rearSpec.sink + swimAmount(tickDelta) * swimSink
 
     /**
      * [Rear.sink] in model pixels, for the generated `setAngles`.
@@ -94,6 +131,19 @@ abstract class HornedEntity(
     /** Client-side only; counts down to the next sparkle. */
     private var sparkleCooldown = 0
 
+    /**
+     * How many ticks of the swim ramp are banked, and what it read last tick.
+     *
+     * Not tracked data. Both sides can see [isTouchingWater] and [isOnGround], so
+     * both can run this counter from the same inputs and reach the same number;
+     * sending it would be a packet per tick per unicorn to say what the client
+     * already knows. [prevSwimTicks] is here because unlike [poseTicks] this counter
+     * runs in both directions, so a renderer cannot recover the previous value by
+     * subtracting `tickDelta` from the current one.
+     */
+    private var swimTicks = 0
+    private var prevSwimTicks = 0
+
     /** Server-side only; ticks left before this entity may pair again. */
     internal var pairCooldown = 0
 
@@ -130,6 +180,7 @@ abstract class HornedEntity(
 
     override fun tick() {
         super.tick()
+        tickSwim()
         if (world.isClient) {
             spawnHornSparkles()
             spawnRainbowMotes()
@@ -203,6 +254,42 @@ abstract class HornedEntity(
     }
 
     /**
+     * Bank a tick of the swim ramp, or spend one.
+     *
+     * Runs after `super.tick()`, which is where `travel` settles this tick's
+     * buoyancy and ground contact -- reading either before that would answer for
+     * last tick.
+     *
+     * "Touching water" alone is the wrong test: it is true of a unicorn standing in
+     * a puddle, which should walk. Off the ground as well means it is out of its
+     * depth and floating, which is the only time paddling is the honest pose. The
+     * pair does flicker in two-block water, where a bob brings the hooves down for a
+     * tick; the ramp is long enough to swallow that.
+     */
+    private fun tickSwim() {
+        prevSwimTicks = swimTicks
+        val afloat = isTouchingWater && !isOnGround
+        swimTicks = MathHelper.clamp(swimTicks + if (afloat) 1 else -1, 0, SWIM_RAMP_TICKS)
+    }
+
+    /**
+     * How far into the paddle this entity is, 0 to 1, eased at both ends.
+     *
+     * Scaled down by [rearAmount], and that factor is the whole reason the two poses
+     * can be summed rather than switched between. Both lean about the same hip, so a
+     * unicorn that starts a rainbow while afloat would otherwise tip by the sum of
+     * both angles for as long as the two ramps overlap. Yielding to the rear here
+     * means every consumer can write `rear * A + swim * B` and get a crossfade.
+     */
+    fun swimAmount(tickDelta: Float): Float {
+        val ticks = MathHelper.lerp(tickDelta, prevSwimTicks.toFloat(), swimTicks.toFloat())
+        if (ticks <= 0.0f) return 0.0f
+        val ramp = MathHelper.clamp(ticks / SWIM_RAMP_TICKS.toFloat(), 0.0f, 1.0f)
+        val eased = ramp * ramp * (3.0f - 2.0f * ramp)
+        return eased * (1.0f - rearAmount(tickDelta))
+    }
+
+    /**
      * How far into the *fade-out* this entity is: 0 until the arc begins to go, 1 as
      * it finishes going.
      *
@@ -225,20 +312,26 @@ abstract class HornedEntity(
     }
 
     /**
-     * Extra head pitch while rearing: nose lifted, and a slow nod on top.
+     * Extra head pitch while leaning: nose lifted, and -- rearing only -- a slow nod.
      *
      * Lives here rather than in the generated `setAngles` because the horn hangs
      * off the head, so [hornTip] has to add exactly the same angle. Two copies of
      * a cosine would drift the instant either was tuned, and the arc would anchor
      * off the tip. [animationProgress] is `age + tickDelta`, which is what
-     * `setAngles` is handed; [rear] is [rearAmount] at the same instant.
+     * `setAngles` is handed; [rear] and [swim] are [rearAmount] and [swimAmount] at
+     * the same instant.
+     *
+     * The swimming lift carries no nod. The body's own tilt already raises the
+     * muzzle; this only adds enough to keep the nostrils out of the water, and a
+     * unicorn breathing at the surface has better reason than most to hold its head
+     * still.
      *
      * Negative is nose-up: pitch grows downward, as the entity's own does.
      */
-    fun rearNod(animationProgress: Float, rear: Float): Float {
-        if (rear <= 0.0f) return 0.0f
+    fun poseNod(animationProgress: Float, rear: Float, swim: Float): Float {
+        if (rear <= 0.0f && swim <= 0.0f) return 0.0f
         val nod = MathHelper.cos(animationProgress * NOD_RATE) * NOD_AMPLITUDE
-        return rear * (REAR_HEAD_LIFT + nod)
+        return rear * (REAR_HEAD_LIFT + nod) + swim * SWIM_HEAD_LIFT
     }
 
     /**
@@ -263,13 +356,15 @@ abstract class HornedEntity(
 
         // ...but the horn hangs off the head, which look-tracking aims with
         // headYaw/pitch. Pitching down by p carries the tip forward and lowers it.
-        // While rearing the head lifts too, and `setAngles` adds the identical
-        // rearNod to head.pitch -- if these two disagree the tip drifts off the horn.
+        // While rearing or swimming the head lifts too, and `setAngles` adds the
+        // identical poseNod to head.pitch -- if these two disagree the tip drifts
+        // off the horn.
         val rear = rearAmount(tickDelta)
+        val swim = swimAmount(tickDelta)
         val headRad = MathHelper.lerpAngleDegrees(tickDelta, prevHeadYaw, headYaw) *
             MathHelper.RADIANS_PER_DEGREE
         val pitchRad = MathHelper.lerpAngleDegrees(tickDelta, prevPitch, pitch) *
-            MathHelper.RADIANS_PER_DEGREE + rearNod(age + tickDelta, rear)
+            MathHelper.RADIANS_PER_DEGREE + poseNod(age + tickDelta, rear, swim)
         val cosP = MathHelper.cos(pitchRad)
         val sinP = MathHelper.sin(pitchRad)
         val forward = horn.hornForward * cosP + horn.hornUp * sinP
@@ -283,9 +378,11 @@ abstract class HornedEntity(
 
         // Rearing turns the whole model about the hip and then drops it by `sink`,
         // carrying the horn with it -- a 40 degree rear moves an adult's tip by most
-        // of a block. The renderer does this with a matrix it never shares, so redo
-        // it here, and in the same order: rotate about the un-sunk hip, then sink.
-        if (rear == 0.0f) return tip
+        // of a block. Swimming does the same about the same hip, more gently and
+        // without the sink. The renderer does this with a matrix it never shares, so
+        // redo it here, and in the same order: rotate about the un-sunk hip, then sink.
+        val tilt = tiltRadians(tickDelta)
+        if (tilt == 0.0f) return tip
         // The hip sits above and behind the entity's centre. Behind is -forward, and
         // forward is (-sin yaw, 0, cos yaw).
         val pivot = Vec3d(
@@ -293,8 +390,8 @@ abstract class HornedEntity(
             py + rearSpec.pivotUp,
             pz - MathHelper.cos(bodyRad) * rearSpec.pivotBack,
         )
-        val swung = rearRotate(tip, pivot, bodyRad, rear * REAR_MAX_RADIANS)
-        return swung.subtract(0.0, rear * rearSpec.sink, 0.0)
+        val swung = rearRotate(tip, pivot, bodyRad, tilt)
+        return swung.subtract(0.0, tiltSink(tickDelta), 0.0)
     }
 
     /**
@@ -379,16 +476,39 @@ abstract class HornedEntity(
          * `const val` in each model was one edit away from legs folding for a rear
          * the body was no longer doing.
          */
-        const val REAR_MAX_DEGREES = 40.0f
-        const val REAR_MAX_RADIANS = 0.6981317f
+        const val REAR_MAX_RADIANS = 0.6981317f  // 40 degrees
         const val REAR_RAMP_TICKS = 20.0f
 
         /**
+         * The paddle. Shallower than the rear, and its own constant because the two
+         * are tuned against different things: the rear against how a horse looks
+         * standing on its hind legs, the paddle against how the waterline crosses
+         * the barrel.
+         *
+         * It works with [tiltSink] rather than instead of it. The sink brings the
+         * water up to the spine; the lean then carries chest and neck back out of it
+         * and pushes the croup under. Neither alone reads as swimming -- lean without
+         * sink is a unicorn rearing on the surface of the sea, which is what the
+         * first attempt drew.
+         *
+         * The ramp is far shorter than [REAR_RAMP_TICKS]. A rear is a decision and
+         * should look like one; entering water is not, and a second of easing into
+         * the pose would leave the unicorn walking on the seabed halfway across a
+         * river. It also has to be long enough to absorb the tick or two of ground
+         * contact a bob in shallow water produces -- see `tickSwim`.
+         */
+        const val SWIM_MAX_RADIANS = 0.41887903f  // 24 degrees
+        const val SWIM_RAMP_TICKS = 6
+
+        /**
          * The head while reared: nose lifted, plus a nod slow enough to read as
-         * breathing rather than as a tic. See [rearNod]; `setAngles` and [hornTip]
-         * both go through it, so these live here and not in the models.
+         * breathing rather than as a tic. And while swimming: lifted only, enough to
+         * clear the waterline on top of what the body's own tilt already gives.
+         * See [poseNod]; `setAngles` and [hornTip] both go through it, so these live
+         * here and not in the models.
          */
         private const val REAR_HEAD_LIFT = -0.20f
+        private const val SWIM_HEAD_LIFT = -0.12f
         private const val NOD_RATE = 0.09f
         private const val NOD_AMPLITUDE = 0.06f
 
