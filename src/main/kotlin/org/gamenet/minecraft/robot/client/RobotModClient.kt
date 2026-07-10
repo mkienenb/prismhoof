@@ -10,6 +10,7 @@ import org.gamenet.minecraft.robot.client.model.StickFigureModel
 import org.gamenet.minecraft.robot.client.model.UnicornModel
 import org.gamenet.minecraft.robot.client.render.BabyUnicornEntityRenderer
 import org.gamenet.minecraft.robot.client.render.DazeStarsRenderer
+import org.gamenet.minecraft.robot.client.render.HornBoxDebugRenderer
 import org.gamenet.minecraft.robot.client.render.RainbowRibbonRenderer
 import org.gamenet.minecraft.robot.client.render.RobotEntityRenderer
 import org.gamenet.minecraft.robot.client.render.StickFigureEntityRenderer
@@ -42,6 +43,9 @@ object RobotModClient : ClientModInitializer {
         // hand it the model's matrix -- see DazeStarsRenderer.
         RainbowRibbonRenderer.register()
         DazeStarsRenderer.register()
+        // A developer aid, gated behind HornBoxDebugRenderer.FORCED_FOR_TESTING_DO_NOT_COMMIT:
+        // registers nothing while that is false, so it is inert in shipped builds.
+        HornBoxDebugRenderer.register()
         RobotMod.logger.info("Robot client initialized")
     }
 }
