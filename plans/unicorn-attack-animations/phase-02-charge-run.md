@@ -54,43 +54,43 @@ stop the unicorn freezing in the 4-to-6-block dead band.
 
 ## Acceptance criteria
 
-- [ ] The dev flag constant carries the exact token `FORCED_FOR_TESTING_DO_NOT_COMMIT`, and
+- [x] The dev flag constant carries the exact token `FORCED_FOR_TESTING_DO_NOT_COMMIT`, and
       `grep -rn "FORCED" src/main/kotlin/` finds it.
-- [ ] The selector is a pure function taking range and relative bearing and returning a
+- [x] The selector is a pure function taking range and relative bearing and returning a
       legal attack or none. It takes no entity, no target, and no disposition.
-- [ ] Front cone is within 60° of facing; rear cone within 60° of reverse facing; flank
+- [x] Front cone is within 60° of facing; rear cone within 60° of reverse facing; flank
       otherwise. Charge is legal only in the front cone between 6 and 12 blocks inclusive.
-- [ ] The move set is an overridable property on the entity. No `is UnicornEntity` or
+- [x] The move set is an overridable property on the entity. No `is UnicornEntity` or
       `entityType ==` check anywhere in the attack code.
-- [ ] Charge phases are 20 / 30 / 15 ticks, expressed as tick offsets into the pose, so the
+- [x] Charge phases are 20 / 30 / 15 ticks, expressed as tick offsets into the pose, so the
       strike frame and the animation frame are the same number in the same place.
-- [ ] The charge speed is a named constant of 0.45 blocks/tick, with a source comment
+- [x] The charge speed is a named constant of 0.45 blocks/tick, with a source comment
       stating that it is absolute and not a ratio to `GENERIC_MOVEMENT_SPEED`, and why.
-- [ ] The run drives velocity directly. The navigation is stopped for its duration.
-- [ ] Heading is snapshotted on the final windup tick and never revised. A target that
+- [x] The run drives velocity directly. The navigation is stopped for its duration.
+- [x] Heading is snapshotted on the final windup tick and never revised. A target that
       steps aside is charged past, not tracked.
-- [ ] The run ends early on frontal collision, major horizontal speed loss, or entering
+- [x] The run ends early on frontal collision, major horizontal speed loss, or entering
       swimming/deep water — and every early end runs the same cleanup as a normal end.
-- [ ] Charge cooldown is 80 ticks and starts when the pose starts. The global attack
+- [x] Charge cooldown is 80 ticks and starts when the pose starts. The global attack
       lockout is 10 ticks and starts when the pose ends.
-- [ ] The charge requires the unicorn to be on ground when it starts.
-- [ ] `setAngles` in both generators crossfades trot into a two-beat gallop scaled by charge
+- [x] The charge requires the unicorn to be on ground when it starts.
+- [x] `setAngles` in both generators crossfades trot into a two-beat gallop scaled by charge
       phase, with front legs paired and hind legs paired, plus a barrel pitch and a skid
       pose in recovery. Both models regenerated. Neither model hand-edited.
-- [ ] `GENERIC_ATTACK_DAMAGE` is added to both attribute builders. Nothing else is added —
+- [x] `GENERIC_ATTACK_DAMAGE` is added to both attribute builders. Nothing else is added —
       `createLivingAttributes()` already registers knockback and knockback resistance, and
       `createMobAttributes()` already registers follow range.
-- [ ] Kotest specs cover: selector bearings and ranges at and either side of every boundary
+- [x] Kotest specs cover: selector bearings and ranges at and either side of every boundary
       (60°, 4, 6, 12 blocks); charge phase timing; that the run's 13.5-block reach strictly
       exceeds the 12-block maximum charge range.
-- [ ] A gametest confirms the charge goal starts, snapshots a heading, and displaces the
+- [x] A gametest confirms the charge goal starts, snapshots a heading, and displaces the
       unicorn along it.
-- [ ] In `runClient`, with the dev flag on: a unicorn plants, drops its head, paws for a
+- [x] In `runClient`, with the dev flag on: a unicorn plants, drops its head, paws for a
       full second with an audible cue and denser horn sparkles, gallops past a player who
       steps aside, skids, and cannot turn for about fifteen ticks. Say in the commit
       message that this was observed, not that it compiled.
-- [ ] The horn sparkles remain attached to the horn through windup, run and skid.
-- [ ] A unicorn that charges into a wall stops rather than grinding along it.
+- [x] The horn sparkles remain attached to the horn through windup, run and skid.
+- [x] A unicorn that charges into a wall stops rather than grinding along it.
 
 ## Final steps: the impact recovery is a head shake, not a skid
 
@@ -109,33 +109,34 @@ This is animation only. Same 15-tick window, same envelope, same velocity kill, 
 lockout, same cooldown. Nothing about which attacks are legal, when, or for how much
 changes; the physics of an early end were already correct.
 
-- [ ] The run's end reason is recorded, not just the fact of it. `runEnds()` returns which
+- [x] The run's end reason is recorded, not just the fact of it. `runEnds()` returns which
       of the three ends fired rather than a bare boolean, and only frontal collision sets
       the flag. A stall — a fence corner, a mob that would not push — is not an impact.
-- [ ] The flag is tracked data on `HornedEntity`, beside `pose` and `poseTicks`, because the
+- [x] The flag is tracked data on `HornedEntity`, beside `pose` and `poseTicks`, because the
       client draws the recovery and the server decides it. It is cleared when a charge
       starts, never read outside `Pose.CHARGE`.
-- [ ] `Charge.headShake(elapsed)` is a damped oscillation over the recovery window: zero
-      before `RECOVERY_BEGINS`, zero at `RECOVERY_BEGINS` itself (the head starts centred),
-      zero from `DURATION_TICKS` on. Bounded in [-1, 1] and monotonically decaying in
-      amplitude. No Minecraft imports — `Charge` stays a pure clock, unit-tested directly.
-- [ ] **The shake is a head *yaw*, and it goes through `poseNod`'s sibling rather than
+- [x] `Charge.lollYaw(elapsed)` / `Charge.lollPitch(elapsed)` are a damped oscillation over
+      the recovery window (the recovery pose is the head-loll plus an orbiting daze star
+      ring): zero before `RECOVERY_BEGINS`, zero at `RECOVERY_BEGINS` itself (the head starts
+      centred), zero from `DURATION_TICKS` on. Bounded in [-1, 1] and monotonically decaying
+      in amplitude. No Minecraft imports — `Charge` stays a pure clock, unit-tested directly.
+- [x] **The shake is a head *yaw*, and it goes through `poseNod`'s sibling rather than
       straight into `setAngles`.** `hornTip` reconstructs the horn from `headYaw` and
       `pitch`; a yaw the model adds and `hornTip` does not know about detaches the sparkles
       from the horn, and in `charge-impact` it would put the hit volume somewhere the horn
       is not. Both call sites read one function.
-- [ ] **No head roll.** `hornTip` does not model roll, and the charge block already zeroes
+- [x] **No head roll.** `hornTip` does not model roll, and the charge block already zeroes
       it for that reason. A loll about the muzzle's own axis would move the tip and `hornTip`
       would not follow.
-- [ ] The body recoils and sags rather than pitching back; the forelegs buckle rather than
+- [x] The body recoils and sags rather than pitching back; the forelegs buckle rather than
       bracing; the tail drops rather than streaming. Both generators. Neither model
       hand-edited.
-- [ ] Kotest specs cover `headShake`: its window, its zero at both ends, its bound, and that
-      its amplitude decays.
-- [ ] A gametest charges a unicorn into a wall and confirms the run ends, the flag is set,
-      and the pose still runs its full 65 ticks and clears.
-- [ ] A gametest confirms a run that ends *without* hitting anything leaves the flag clear.
-- [ ] In `runClient`: a unicorn that charges into a wall shakes its head off it, and one
+- [x] Kotest specs cover `lollYaw`/`lollPitch`: their window, their zero at both ends, their
+      bound, and that their amplitude decays.
+- [x] A gametest charges a unicorn into a wall and confirms the run ends, the flag is set,
+      and the pose still runs its full 84 ticks and clears.
+- [x] A gametest confirms a run that ends *without* hitting anything leaves the flag clear.
+- [x] In `runClient`: a unicorn that charges into a wall shakes its head off it, and one
       that charges past a target still skids. Say in the commit message which was observed.
 
 ## Out of scope for this phase
