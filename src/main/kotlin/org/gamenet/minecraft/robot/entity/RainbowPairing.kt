@@ -7,20 +7,19 @@ import net.minecraft.util.math.MathHelper
  * and runs the countdown once they do. Server-side; the result reaches clients
  * through [HornedEntity]'s tracked data.
  *
- * Every trigger constant lives here so the effect can be forced while the three
- * arc styles are being compared -- set [ACTIVATION_CHANCE] to 1.0f and
- * [COOLDOWN_TICKS] to 0 and any two unicorns that line up will fire immediately.
+ * Every trigger constant lives here so the effect can be forced while it is being
+ * tuned: set [ACTIVATION_CHANCE] to 1.0f and any two unicorns that line up fire on
+ * the next scan.
+ *
+ * Leave [COOLDOWN_TICKS] alone while doing so. Zeroing it as well starts the next
+ * pairing the instant this one ends, so the rear-up runs into the previous arc's
+ * dissolve and the two ends of the effect -- the only part worth watching -- become
+ * impossible to tell apart.
  */
 object RainbowPairing {
 
     /** How long a rainbow lasts. Ten seconds. */
     const val DURATION_TICKS = 200
-
-    /** The three arc styles, cycled on each activation so they can be compared. */
-    const val STYLE_MOTES = 0
-    const val STYLE_RIBBON = 1
-    const val STYLE_BOTH = 2
-    const val STYLE_COUNT = 3
 
     /** After an effect ends, how long before either unicorn may pair again. */
     const val COOLDOWN_TICKS = 600
@@ -30,12 +29,11 @@ object RainbowPairing {
      *
      * A foal's horn is lower and shorter than an adult's, so gating on centre
      * distance would give a mixed pair a visibly steeper, shorter arc than an adult
-     * pair at the same range, and arc shape is the thing being compared across the
-     * three styles.
+     * pair at the same range.
      *
-     * Below the minimum a sagging arc reads as a droopy line and the styles stop
-     * being distinguishable. The maximum sits well inside the 5-chunk default
-     * tracking range, so any client that sees one end sees the other.
+     * Below the minimum a sagging arc reads as a droopy line. The maximum sits well
+     * inside the 5-chunk default tracking range, so any client that sees one end
+     * sees the other.
      */
     const val MIN_TIP_DISTANCE = 8.0
     const val MAX_TIP_DISTANCE = 24.0
@@ -46,16 +44,6 @@ object RainbowPairing {
     /** Scanning is O(nearby entities); 10 Hz is ample behind a rare roll. */
     const val SCAN_INTERVAL_TICKS = 10
     const val ACTIVATION_CHANCE = 0.1f
-
-    /**
-     * Cycles 0, 1, 2 -- motes, ribbon, both -- so the three can be compared.
-     *
-     * Server-side, and global to the world rather than per-pair: a per-pair counter
-     * would mean tracking down the same two unicorns again to advance the cycle,
-     * which is the opposite of what a comparison wants. It is synced per activation,
-     * so every client watching a given pair draws the same style.
-     */
-    private var styleCounter = 0
 
     fun serverTick(entity: HornedEntity) {
         if (entity.isPosing) {
@@ -93,9 +81,7 @@ object RainbowPairing {
     }
 
     private fun activate(a: HornedEntity, b: HornedEntity) {
-        val style = styleCounter++ % STYLE_COUNT
         for (entity in listOf(a, b)) {
-            entity.rainbowStyle = style
             entity.poseTicks = DURATION_TICKS
         }
         // Set the ids last, and only once both are already posing: tickPose treats a

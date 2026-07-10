@@ -100,19 +100,13 @@ abstract class HornedEntity(
     /**
      * The partner's entity id while a rainbow is running, or -1.
      *
-     * All three of these are tracked rather than plain fields because the client
-     * needs every one of them: the partner to find the arc's far anchor, the style
-     * to know what to draw, and the countdown to fade the arc in and out. The
-     * server owns them; nothing writes them client-side.
+     * Both of these are tracked rather than plain fields because the client needs
+     * each one: the partner to find the arc's far anchor, and the countdown to fade
+     * the arc in and out. The server owns them; nothing writes them client-side.
      */
     internal var partnerId: Int
         get() = dataTracker.get(PARTNER_ID)
         set(value) = dataTracker.set(PARTNER_ID, value)
-
-    /** Which of the three arc styles this activation drew. See RainbowPairing. */
-    internal var rainbowStyle: Int
-        get() = dataTracker.get(RAINBOW_STYLE)
-        set(value) = dataTracker.set(RAINBOW_STYLE, value)
 
     /** Ticks left in the pose, counting down from RainbowPairing.DURATION_TICKS. */
     internal var poseTicks: Int
@@ -131,7 +125,6 @@ abstract class HornedEntity(
     override fun initDataTracker(builder: DataTracker.Builder) {
         super.initDataTracker(builder)
         builder.add(PARTNER_ID, -1)
-        builder.add(RAINBOW_STYLE, 0)
         builder.add(POSE_TICKS, 0)
     }
 
@@ -146,28 +139,35 @@ abstract class HornedEntity(
     }
 
     /**
-     * Styles 0 and 2: dust motes scattered along the arc to the partner's horn.
+     * Dust motes scattered along the arc as it dissolves.
+     *
+     * They spawn only during the fade-out, gated on [fadeAmount] and not on
+     * [rearAmount]. That is the whole point: `rearAmount` is symmetric, so gating on
+     * it lights the motes on the way up as well as on the way down, and the arc
+     * sparkles across its entire ten seconds instead of only as it goes.
      *
      * Only the lower-id end of the pair spawns them. Both entities know about the
-     * pair and both tick, so letting each spawn would double the density -- which
-     * would make the motes in style 2 read differently from style 0 for a reason
-     * that has nothing to do with the style.
+     * pair and both tick, so letting each spawn would double the density.
      *
      * Density scales with the span. A fixed count would leave a 24-block arc looking
      * like a dotted line and an 8-block one like a solid bar.
+     *
+     * The motes outlast the ribbon by design, and not by anything done here:
+     * DustParticleEffect takes only a colour and a scale, so a mote's ~1 second life
+     * is the particle engine's and cannot be set at the spawn site. Spawn *count* is
+     * the only dial; the tail past the ribbon follows for free.
      */
     private fun spawnRainbowMotes() {
-        if (!isPosing || rainbowStyle == RainbowPairing.STYLE_RIBBON) return
+        if (!isPosing) return
         val partner = partner() ?: return
         if (id > partner.id) return
 
-        // Fade the motes in with the rear, so the arc grows as the horns rise.
-        val intensity = rearAmount(1.0f)
-        if (intensity < 0.05f) return
+        val fade = fadeAmount(1.0f)
+        if (fade < 0.05f) return
 
         val a = hornTip(1.0f)
         val b = partner.hornTip(1.0f)
-        val count = MathHelper.ceil(a.distanceTo(b) / BLOCKS_PER_MOTE * intensity)
+        val count = MathHelper.ceil(a.distanceTo(b) / BLOCKS_PER_MOTE * fade)
 
         repeat(count) {
             val t = random.nextDouble()
@@ -200,6 +200,28 @@ abstract class HornedEntity(
         // Smoothstep: rearing up and settling back down both want to start and end
         // at zero velocity, or the unicorn snaps into the pose.
         return ramp * ramp * (3.0f - 2.0f * ramp)
+    }
+
+    /**
+     * How far into the *fade-out* this entity is: 0 until the arc begins to go, 1 as
+     * it finishes going.
+     *
+     * The sibling of [rearAmount], and deliberately not derived from it. `rearAmount`
+     * takes `minOf(elapsed, remaining)`, so it reads the same value twice -- once
+     * climbing, once settling -- and cannot tell rise from fall. Anything that must
+     * happen only at the end has to read [poseTicks] directly, as this does.
+     *
+     * Over the closing [REAR_RAMP_TICKS] this is exactly `1 - rearAmount`, so the
+     * motes come up at the rate the ribbon goes down and the arc hands off to them
+     * rather than the two crossing. Written out rather than expressed as that
+     * subtraction, because the identity holds only on the descending half.
+     */
+    fun fadeAmount(tickDelta: Float): Float {
+        val remaining = poseTicks - tickDelta
+        if (remaining <= 0.0f) return 1.0f
+        if (remaining >= REAR_RAMP_TICKS) return 0.0f
+        val ramp = remaining / REAR_RAMP_TICKS
+        return 1.0f - ramp * ramp * (3.0f - 2.0f * ramp)
     }
 
     /**
@@ -379,8 +401,6 @@ abstract class HornedEntity(
         // walks the class hierarchy, so one registration serves every horned mob and
         // a mixed adult/foal pair reads the same ids on both ends.
         private val PARTNER_ID: TrackedData<Int> =
-            DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
-        private val RAINBOW_STYLE: TrackedData<Int> =
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
         private val POSE_TICKS: TrackedData<Int> =
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)

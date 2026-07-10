@@ -2,28 +2,43 @@
 
 Two horned entities that stand far enough apart and square up to each other
 occasionally rear up and throw a rainbow arc between their horn tips, for 10
-seconds. The arc is drawn in one of three styles, cycled on each activation so
-they can be compared side by side.
+seconds. The arc is a ribbon of light that dissolves into dust motes as it goes.
 
 ## Decisions
 
 Settled before writing any code; recorded here because several of them are load
 bearing and not obvious from the diff.
 
-> **Status: all six phases built and committed. Phase 3 was then rebuilt.** The
-> user saw the first rear in game and it was wrong: a rigid tip of a static model,
-> hind legs not moving, front hooves never leaving the ground. It has been redone
-> as a real articulated animation; see *The rear, rebuilt* below. Everything else
-> is as-built except where marked, and still has not been seen in game — see
-> *Verifying* at the end.
+> **Status: all six phases built and committed. Phase 3 was then rebuilt, and the
+> style cycle has since been removed.** The user saw the first rear in game and it
+> was wrong: a rigid tip of a static model, hind legs not moving, front hooves
+> never leaving the ground. It has been redone as a real articulated animation; see
+> *The rear, rebuilt* below. The ribbon was then reworked to read as light rather
+> than a painted plank, seen in game, and approved.
 
-**Three render styles, cycled.** Particle motes, then a textured ribbon, then
-both, in rotation. The cycle counter lives on the **server** and the chosen
-style is synced to clients. Choosing it client-side would let two players
-watching the same pair see different styles, and would reroll on reconnect.
-The counter is global to the world rather than per-pair: a per-pair counter
-would force you to find the same two unicorns again to advance the cycle, which
-defeats the point of comparing.
+**One style: a ribbon that dissolves into motes.** The effect was built with three
+render styles — motes, ribbon, both — cycled on each activation so they could be
+compared in game. The comparison happened, and the ribbon won. The motes were then
+demoted from a style of their own to the ribbon's *dissolve*: they spawn only over
+the closing 20 ticks, coming up at exactly the rate the ribbon fades out.
+
+That collapsed the remaining two styles into one, so `rainbowStyle`, its tracked
+data, and the global `styleCounter` are all gone. Any future comparison should
+reintroduce the cycle deliberately rather than assume the old scaffolding is still
+there.
+
+**The motes must not be gated on `rearAmount`.** It is `minOf(elapsed, remaining)`,
+a symmetric smoothstep, so it reads the same value climbing and settling — 0.5748
+at pose tick 190 and again at pose tick 12. Anything that must happen only at the
+*end* has to read `poseTicks` directly. That is what `fadeAmount` is for, and why
+it is written out longhand instead of as `1 - rearAmount`: the two coincide only on
+the descending half, so the subtraction is a correct-looking line that silently
+lights the motes on the way up.
+
+A mote's ~1 second life is the particle engine's own — `DustParticleEffect` takes
+only a colour and a scale — so the motes outlasting the ribbon is not something the
+spawn site controls. Spawn *count* is the only dial; the tail follows for free, and
+the user likes it. Do not chase it to zero.
 
 **Freeze, rear up, and aim.** For the full 10 seconds the pair stop wandering,
 turn to face each other, aim their horns, and rear. Freezing is not decoration:
@@ -56,7 +71,7 @@ second per-entity cooldown once the effect ends.
 Distance is measured **tip to tip, not entity centre to entity centre**. A foal's
 horn is much lower and shorter than an adult's, so a mixed pair gated on centre
 distance would produce a visibly steeper, shorter arc than an adult pair at the
-same range — and arc shape is the thing being compared across the three styles.
+same range.
 
 The facing test is mutual — A within 30 degrees of the bearing to B *and* B
 within 30 degrees of the bearing to A. A one-sided test fires when one unicorn
@@ -68,7 +83,12 @@ The roll is what makes this *occasional* rather than *whenever the geometry
 permits*. Without it a lined-up pair fires the instant they line up and re-fires
 the moment the cooldown lapses, and the effect turns ambient. Every trigger
 constant sits at the top of `RainbowPairing.kt` so the roll can be set to 1.0
-while evaluating the three styles, then dialled back.
+while tuning, then dialled back.
+
+When forcing the effect, raise `ACTIVATION_CHANCE` but **leave `COOLDOWN_TICKS`
+alone**. With both forced, the next pairing begins before the previous one's
+dissolve has finished and the two run together, which makes the start and end of
+the effect — the only part worth watching — impossible to read.
 
 ## Architecture
 
@@ -77,26 +97,23 @@ while evaluating the three styles, then dialled back.
 On `HornedEntity`:
 
 - `partnerId: TrackedData<Int>` — the partner's entity id, or `-1` for none.
-- `style: TrackedData<Int>` — `0` motes, `1` ribbon, `2` both.
 - `poseTicks: TrackedData<Int>` — counts down from `DURATION_TICKS = 200`.
 
-Tracked data because the client needs all three: the arc needs the partner to
-find the far anchor, the style to know what to draw, and the countdown to fade
-in and out at the ends. Plain server fields would leave the client unable to draw
-anything.
+Tracked data because the client needs both: the arc needs the partner to find its
+far anchor, and the countdown to fade in and out at the ends. Plain server fields
+would leave the client unable to draw anything. A third, `style`, existed while the
+three styles were being compared and has been removed with them.
 
 The server scans for candidates on an interval (not every tick — the scan is
 `O(nearby entities)` and 10 Hz is plenty for something gated behind a rare roll).
-On a successful pair it stamps both entities with each other's id, the current
-style, and the duration, and increments the global style counter once.
+On a successful pair it stamps both entities with each other's id and the duration.
 
 ### Only one entity draws the arc
 
 Both partners know about the pair, so a naive implementation draws the ribbon
 twice — doubling its alpha and z-fighting with itself. The entity with the lower
 entity id owns the draw; the other renders nothing. Motes have the same problem
-in a subtler form: double the density, which would make style 0 and style 2 look
-different for the wrong reason.
+in a subtler form: double the density.
 
 ### Horn tip extraction
 
@@ -201,18 +218,18 @@ Changed:
 
 New:
 
-- `entity/RainbowPairing.kt` — trigger constants, candidate scan, pair activation,
-  global style counter.
+- `entity/RainbowPairing.kt` — trigger constants, candidate scan, pair activation.
 - `entity/RainbowPoseGoal.kt`
 - `entity/RainbowArc.kt` — the shared curve between two tips, and the hue along it.
-  One source of geometry; all three styles consume it.
+  One source of geometry; the ribbon and the motes both consume it.
 - `client/render/HornedEntityRenderer.kt` — the rear rotation, shared by both
   unicorn renderers.
-- `client/render/RainbowRibbonRenderer.kt` — styles 1 and 2.
+- `client/render/RainbowRibbonRenderer.kt` — the ribbon.
 - `models/gen_rainbow_texture.py` → `assets/robot/textures/entity/rainbow.png`.
 
-Motes (style 0) spawn from `HornedEntity.tick()` on the client, alongside the
-existing sparkle code, sampling `RainbowArc`.
+Motes spawn from `HornedEntity.tick()` on the client, alongside the existing
+sparkle code, sampling `RainbowArc` — but only during the fade, gated on
+`fadeAmount` and never on `rearAmount`.
 
 Four things the plan got wrong, corrected as built:
 
@@ -262,6 +279,10 @@ that the thing needing visual verification is small and isolated each time.
 6. **Style 2 and the cycle.** Style 2 is the union of 4 and 5, and fell out for
    free: the motes run when the style is not `RIBBON`, the ribbon when it is not
    `MOTES`. Confirm three consecutive activations produce three different styles.
+
+Phases 4-6 are history. The cycle did its job — the ribbon was chosen, the motes
+were demoted to its dissolve, and all three style constants were deleted. See *One
+style* above.
 
 Phase 3 was the one to expect trouble in, and it delivered: it was built, seen in
 game, found wrong, and rebuilt from the joints up. The rear transform exists in two
@@ -314,7 +335,8 @@ summon two unicorns about ten blocks apart and face them at each other.
 - ~~Whether 24 blocks is inside entity tracking range.~~ Resolved: no
   `maxTrackingRange` is set on any of these types, so they take the builder default
   of 5 chunks — 80 blocks. 24 is comfortably inside it.
-- The `styleCounter` is a field on a Kotlin `object`, so it lives as long as the
-  JVM rather than as long as the world. Reloading a save continues the cycle
-  instead of restarting it. That is probably what you want while comparing, and
-  wrong if the effect ever ships.
+- ~~The `styleCounter` outlives the world, since it is a field on a Kotlin
+  `object`.~~ Resolved by deletion: there is no style cycle any more.
+- Mote density in the dissolve is `BLOCKS_PER_MOTE = 4.0`, carried over unchanged
+  from when the motes ran for the full ten seconds. The dissolve is 18 ticks, so
+  this is the first dial to reach for if the tail reads as too sparse or too busy.

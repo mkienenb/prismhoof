@@ -14,8 +14,7 @@ import java.util.EnumSet
  * restores the other goals on its own when this one stops.
  *
  * Freezing is not decoration. The arc is anchored to two horn tips, and under
- * WanderAroundFarGoal those anchors drift -- motes tolerate that, a quad strip
- * shears and snaps.
+ * WanderAroundFarGoal those anchors drift, so the ribbon shears and snaps.
  */
 class RainbowPoseGoal(private val entity: HornedEntity) : Goal() {
 

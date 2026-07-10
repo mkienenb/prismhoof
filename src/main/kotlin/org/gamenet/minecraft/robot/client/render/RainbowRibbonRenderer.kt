@@ -10,10 +10,9 @@ import net.minecraft.util.math.Vec3d
 import org.gamenet.minecraft.robot.RobotMod
 import org.gamenet.minecraft.robot.entity.HornedEntity
 import org.gamenet.minecraft.robot.entity.RainbowArc
-import org.gamenet.minecraft.robot.entity.RainbowPairing
 
 /**
- * Styles 1 and 2: a solid rainbow ribbon strung between two horn tips.
+ * A rainbow ribbon strung between two horn tips.
  *
  * Drawn from a world render event rather than as a FeatureRenderer hung off the
  * unicorn. A feature renderer runs inside the model's matrix stack -- y pointing
@@ -88,7 +87,6 @@ object RainbowRibbonRenderer {
 
         for (entity in world.entities) {
             if (entity !is HornedEntity || !entity.isPosing) continue
-            if (entity.rainbowStyle == RainbowPairing.STYLE_MOTES) continue
 
             val partner = entity.partner() ?: continue
             // Both ends of the pair know about it and both would draw. One ribbon,
