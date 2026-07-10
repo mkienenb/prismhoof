@@ -24,7 +24,8 @@
       "org.gamenet.minecraft.robot.gametest.PoseGameTest",
       "org.gamenet.minecraft.robot.gametest.ChargeGameTest",
       "org.gamenet.minecraft.robot.gametest.HornBoxGameTest",
-      "org.gamenet.minecraft.robot.gametest.ChargeImpactGameTest"
+      "org.gamenet.minecraft.robot.gametest.ChargeImpactGameTest",
+      "org.gamenet.minecraft.robot.gametest.ChargeLineGameTest"
     ]
   },
   "depends": {

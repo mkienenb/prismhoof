@@ -1,6 +1,8 @@
 package org.gamenet.minecraft.robot.entity
 
 import net.minecraft.util.math.Vec3d
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * The velocity a charge's horn throws a victim, as a pure function of the geometry.
@@ -11,11 +13,21 @@ import net.minecraft.util.math.Vec3d
  * [PartPlacement] are. The goal reads the victim's knockback resistance and its own
  * snapshotted heading off live objects and hands them in; this object touches no entity.
  *
- * The impulse is **heading-aimed and vertical-dominant.** [launchVelocity] returns a
- * velocity whose horizontal part points along the charge heading and whose vertical part
- * is the larger of the two -- the victim is thrown up more than out, because horizontal
- * velocity bleeds at [HORIZONTAL_DECAY_PER_TICK] and vertical at [VERTICAL_DECAY_PER_TICK],
- * so an arc that reads as balanced is produced by a velocity that is markedly vertical.
+ * The impulse is **heading-dominant, cast aside, and vertical-dominant.** [launchVelocity]
+ * returns a velocity whose horizontal part points mostly along the charge heading -- but
+ * rotated [ASIDE_RADIANS] off it, so the victim is thrown off the lane rather than straight
+ * down it -- and whose vertical part is the larger of the two. The victim is thrown up more
+ * than out, because horizontal velocity bleeds at [HORIZONTAL_DECAY_PER_TICK] and vertical
+ * at [VERTICAL_DECAY_PER_TICK], so an arc that reads as balanced is produced by a velocity
+ * that is markedly vertical.
+ *
+ * The aside is not decoration. A victim thrown *straight* down the heading is thrown along
+ * the very line the unicorn is still galloping down -- into the next mob in the line it is
+ * skewering (which crams, and cost the charge its skewer in the in-client playtest) and onto
+ * the unicorn's own skid-stop, landing it back in immediate re-attack range. Rotating the
+ * horizontal impulse [ASIDE_RADIANS] off the heading spends none of the horizontal budget
+ * -- the forward and aside parts are orthogonal, so their combined magnitude is still the
+ * clamp, still under the vertical -- while carrying the victim clear of the lane.
  */
 object ChargeLaunch {
 
@@ -63,6 +75,21 @@ object ChargeLaunch {
     const val VERTICAL_DECAY_PER_TICK = 0.98
 
     /**
+     * How far off the charge heading the horizontal impulse is rotated, in radians: **0.5236,
+     * a clean thirty degrees.**
+     *
+     * The forward part is `cos` of this (about 0.87 of the horizontal budget) and the aside
+     * part `sin` (about 0.5) -- so the throw is still overwhelmingly downrange, still "aimed
+     * along the heading, not back toward the unicorn", and merely cast a half-lane to one
+     * side of it. Chosen small enough that the forward part dominates (the victim lands
+     * downrange, as the acceptance list wants) and large enough that the aside carries it a
+     * few blocks clear of the lane the unicorn is skidding down. The two parts are orthogonal,
+     * so `cos^2 + sin^2 = 1` and the combined horizontal magnitude is exactly the clamp,
+     * spending none of the budget the aside occupies.
+     */
+    const val ASIDE_RADIANS = 0.5236
+
+    /**
      * The velocity to write onto a struck victim with `setVelocity`.
      *
      * [headingX]/[headingZ] is the charge's snapshotted heading -- a unit vector in the
@@ -84,10 +111,20 @@ object ChargeLaunch {
         val horizontal = (HORIZONTAL_CLAMP * scale).coerceAtMost(HORIZONTAL_CLAMP)
         val vertical = (VERTICAL_CLAMP * scale).coerceAtMost(VERTICAL_CLAMP)
         val delivered = (1.0 - knockbackResistance).coerceIn(0.0, 1.0)
+        // Split the horizontal budget between downrange and aside. The two directions are
+        // orthonormal (heading is a unit vector, and the perpendicular below is its 90-degree
+        // rotation), so the combined magnitude is `horizontal` unchanged -- the clamp, all of
+        // it, still strictly under the vertical.
+        val forward = horizontal * cos(ASIDE_RADIANS)
+        val aside = horizontal * sin(ASIDE_RADIANS)
+        // The heading rotated +90 degrees in the ground plane: the lane's left, consistently,
+        // so a line of struck victims is thrown to one side rather than scattered onto it.
+        val perpX = -headingZ
+        val perpZ = headingX
         return Vec3d(
-            headingX * horizontal * delivered,
+            (headingX * forward + perpX * aside) * delivered,
             vertical * delivered,
-            headingZ * horizontal * delivered,
+            (headingZ * forward + perpZ * aside) * delivered,
         )
     }
 }

@@ -51,6 +51,15 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
     private var runSamples = 0
 
     /**
+     * Run ticks left in which a stall must not end the charge, because a strike landed
+     * recently. Set to [STALL_STRIKE_GRACE] every tick the horn gores a fresh victim, and
+     * counted down in [stalled]. See [STALL_STRIKE_GRACE] for why a strike suspends the stall
+     * detector but a wall (which sets `horizontalCollision`, short-circuited ahead of
+     * [stalled]) still ends the run on the spot.
+     */
+    private var strikeGrace = 0
+
+    /**
      * Everything this charge has already gored, so nothing is gored twice. Keyed per
      * entity; see [ChargeHitSet]. Cleared at [start] and again at [finish], so it never
      * carries a victim from one charge into the next.
@@ -81,6 +90,7 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
     override fun start() {
         finished = false
         runSamples = 0
+        strikeGrace = 0
         hitSet.clear()
         // A charge that runs its length skids. Only a wall says otherwise, and it says so
         // during the run -- so the default has to be re-established here and not at the end
@@ -255,6 +265,14 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
         }
         for (victim in victims) {
             if (hitSet.claim(victim.id, AttackExemption.isExempt(victim))) {
+                // A fresh gore. Suspend the stall detector for a few ticks: the very act of
+                // running a mob through -- and of launching it down the line into the next
+                // one -- crams the lane and pushes back on the unicorn, and that pushback is
+                // not the wall-or-terrain stop `stalled` exists to catch. A charge that is
+                // still connecting is still charging, however much it is being jostled. The
+                // genuine no-advance stall (a fence corner, a mob that will not move) fires
+                // the instant this grace lapses, and a wall never reaches here at all.
+                strikeGrace = STALL_STRIKE_GRACE
                 // Launch only if the hit registered. `damage` returns false when a shield or
                 // an invulnerability frame fully cancels it -- and a hit that dealt nothing
                 // throws nothing. A hit that landed but was merely reduced returns true, and
@@ -335,6 +353,11 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
         lastRunZ = entity.z
         runSamples++
         if (runSamples <= STALL_GRACE_SAMPLES) return false
+        // A strike landed within the last few ticks: the slowdown is cramming, not a stop.
+        if (strikeGrace > 0) {
+            strikeGrace--
+            return false
+        }
         return dx * dx + dz * dz < STALL_SPEED * STALL_SPEED
     }
 
@@ -427,6 +450,23 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
 
         /** No advance has been driven yet on the first run tick, so do not read one. */
         const val STALL_GRACE_SAMPLES = 2
+
+        /**
+         * Run ticks a fresh gore buys before the stall detector may end the charge again.
+         *
+         * The bug this exists for: a charge skewering a line of mobs launches victim #1
+         * forward along the heading into the rest of the line, the resulting cramming pushes
+         * back on the unicorn hard enough to drop its measured advance under [STALL_SPEED],
+         * and [stalled] -- which cannot tell that jostle from a wall the collision flag
+         * missed -- ends the run one victim in. So a strike suspends the detector for this
+         * many ticks; each further gore refreshes it, so a run that keeps connecting never
+         * stalls, while a run that stops connecting is back under the detector within this
+         * window. Eight ticks: long enough to bridge the two-to-four ticks between mobs a
+         * block or two apart at [Charge.SPEED], short enough that a genuine stall after the
+         * last hit still ends the run well inside the recovery it earns. A wall is untouched
+         * by any of this -- `horizontalCollision` is tested ahead of [stalled] in [runEnds].
+         */
+        const val STALL_STRIKE_GRACE = 8
 
         /** Horizontal velocity retained per recovery tick: fifteen of these ≈ a stop. */
         const val SKID_FRICTION = 0.80

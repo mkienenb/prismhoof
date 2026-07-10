@@ -166,10 +166,16 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
          * The attack damage is the charge's, and it is declared here even though nothing
          * reads it yet -- the hit lands in `charge-impact`. Movement speed is the amble,
          * and the charge is deliberately not a multiple of it; see [Charge.SPEED].
+         *
+         * Max health is **40 -- twice a zombie's 20**. An adult unicorn that a small mob of
+         * undead can drop before it works through its attack cooldowns is not the apex
+         * predator the charge makes it out to be; the in-client playtest had zombies killing
+         * it. Two hits' worth of headroom over the thing it hunts is the floor for that to
+         * read as a fight the unicorn wins.
          */
         fun createUnicornAttributes(): DefaultAttributeContainer.Builder =
             MobEntity.createMobAttributes()
-                .add(EntityAttributes.GENERIC_MAX_HEALTH, 20.0)
+                .add(EntityAttributes.GENERIC_MAX_HEALTH, 40.0)
                 .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.35)
                 .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 6.0)
     }

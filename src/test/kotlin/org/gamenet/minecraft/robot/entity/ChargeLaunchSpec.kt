@@ -5,6 +5,8 @@ import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -29,12 +31,20 @@ class ChargeLaunchSpec : ShouldSpec({
     fun horizontal(vx: Double, vz: Double) = sqrt(vx * vx + vz * vz)
 
     context("the full-gallop impulse") {
-        should("throw along the heading, up more than out, at exactly the clamps") {
+        should("throw mostly downrange but cast aside, up more than out, at exactly the clamps") {
             val v = ChargeLaunch.launchVelocity(hx, hz, Charge.SPEED, knockbackResistance = 0.0)
-            // Horizontal points along the heading and is the horizontal clamp.
+            // The whole horizontal magnitude is the clamp: the aside spends none of the budget.
             horizontal(v.x, v.z) shouldBe (ChargeLaunch.HORIZONTAL_CLAMP plusOrMinus 1e-9)
-            v.x shouldBe (hx * ChargeLaunch.HORIZONTAL_CLAMP plusOrMinus 1e-9)
-            v.z shouldBe (hz * ChargeLaunch.HORIZONTAL_CLAMP plusOrMinus 1e-9)
+            // Resolve the horizontal into its downrange part (projection on the unit heading)
+            // and its aside part (projection on the heading's +90-degree perpendicular).
+            val downrange = v.x * hx + v.z * hz
+            val aside = v.x * -hz + v.z * hx
+            // Downrange is the clamp scaled by cos(ASIDE_RADIANS), aside by sin -- so the throw
+            // is rotated exactly ASIDE_RADIANS off the heading, and downrange dominates.
+            downrange shouldBe (ChargeLaunch.HORIZONTAL_CLAMP * cos(ChargeLaunch.ASIDE_RADIANS) plusOrMinus 1e-9)
+            aside shouldBe (ChargeLaunch.HORIZONTAL_CLAMP * sin(ChargeLaunch.ASIDE_RADIANS) plusOrMinus 1e-9)
+            downrange shouldBeGreaterThan aside
+            downrange shouldBeGreaterThan 0.0
             // Vertical is the vertical clamp (1.15, observed by gametest), and the larger one.
             v.y shouldBe (ChargeLaunch.VERTICAL_CLAMP plusOrMinus 1e-9)
             v.y shouldBeGreaterThan horizontal(v.x, v.z)

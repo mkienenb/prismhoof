@@ -72,7 +72,14 @@ to the bottom of it. That is intended and is not a bug.
 - [x] A shared attack-exemption predicate exists and is called by the charge. It currently
       exempts horned entities and nothing else.
 - [x] A player standing in the path of a unicorn charging a skeleton is hit.
-- [x] Entity hits do not stop or slow the charge.
+- [x] Entity hits do not stop or slow the charge. (Re-ticked against `ChargeLineGameTest`,
+      which drives a real server-ticked charge through a line of three collinear zombies and
+      asserts all three are gored and the run ticks its full length. The prior tick rested on
+      a hand-driven test that never moved the unicorn and so never exercised the stall
+      detector; this one does. `ChargeAttackGoal.STALL_STRIKE_GRACE` additionally guards the
+      launch/cramming pushback the in-client playtest hit -- a path a server-ticked charge
+      cannot itself induce, since `run()` force-writes the stride every tick, so that guard is
+      covered by review rather than by a red/green gametest.)
 - [x] Damage is attributed to the attacking unicorn for collateral hits as well as targeted
       ones. Adult charge horn damage is 6.
 - [x] Collateral damage creates no anger, no territorial targeting, and no special awareness.
