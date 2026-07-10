@@ -171,6 +171,32 @@ abstract class HornedEntity(
     internal var pairCooldown = 0
 
     /**
+     * Which attacks this entity may throw. Overridden per animal; see [AttackProfile].
+     *
+     * A property rather than a type check. Nothing in the attack code may ask whether it
+     * is standing in a unicorn or a foal -- it asks what the profile permits, and the
+     * foal answers differently.
+     */
+    open val attackProfile: AttackProfile get() = AttackProfile.NONE
+
+    /**
+     * Server-side only; ticks left on each attack's own cooldown, and on the global
+     * lockout that separates any attack from the next.
+     *
+     * Indexed by [Attack.ordinal] rather than kept in an EnumMap: three ints per unicorn,
+     * decremented every tick, and the array is the whole allocation. Per unicorn, never
+     * shared by the herd.
+     */
+    private val attackCooldowns = IntArray(Attack.entries.size)
+    internal var attackLockout = 0
+
+    internal fun attackCooldown(attack: Attack): Int = attackCooldowns[attack.ordinal]
+
+    internal fun setAttackCooldown(attack: Attack, ticks: Int) {
+        attackCooldowns[attack.ordinal] = ticks
+    }
+
+    /**
      * The partner's entity id while a rainbow is running, or -1.
      *
      * All three are tracked rather than plain fields because the client needs each
@@ -234,7 +260,22 @@ abstract class HornedEntity(
             spawnHornSparkles()
             spawnRainbowMotes()
         } else {
+            tickAttackTimers()
             RainbowPairing.serverTick(this)
+        }
+    }
+
+    /**
+     * Run every attack cooldown down, whatever the body is doing.
+     *
+     * Not gated on [isPosing]. An attack's cooldown starts when its pose starts, so most
+     * of a charge's 80 ticks are spent inside the 65-tick charge itself; a cooldown that
+     * paused for the pose would double every one of them.
+     */
+    private fun tickAttackTimers() {
+        if (attackLockout > 0) attackLockout--
+        for (i in attackCooldowns.indices) {
+            if (attackCooldowns[i] > 0) attackCooldowns[i]--
         }
     }
 
@@ -293,6 +334,20 @@ abstract class HornedEntity(
     fun rearAmount(tickDelta: Float): Float = pose.rearSpec.amount(poseTicks + tickDelta)
 
     /**
+     * Ticks elapsed into a running charge, or a negative number if none is running.
+     *
+     * The one value the charge's whole animation hangs off. [Charge]'s curves all read
+     * it, and all of them treat a negative as "no charge", so the generated `setAngles`
+     * and [hornTip] can each ask once and branch once.
+     *
+     * A charge does not lean the body about the hip, so it has no [RearSpec] and cannot
+     * be read through [rearAmount]. Its gait, its head drop and its skid are pitches on
+     * individual joints, and the whole model stays upright throughout.
+     */
+    fun chargeElapsed(tickDelta: Float): Float =
+        if (pose == Pose.CHARGE) poseTicks + tickDelta else -1.0f
+
+    /**
      * Bank a tick of the swim ramp, or spend one.
      *
      * Runs after `super.tick()`, which is where `travel` settles this tick's
@@ -317,8 +372,12 @@ abstract class HornedEntity(
      * water it stands in must therefore add a depth test; see [UnicornEntity].
      *
      * For a foal, one block *is* out of its depth, so the base test is the whole test.
+     *
+     * Public, because [ChargeAttackGoal] ends a run on it. "Out of its depth" is exactly
+     * the condition under which a gallop stops being a gallop, and the goal must ask the
+     * same question the pose does rather than invent a second, shallower one.
      */
-    protected open fun isAfloat(): Boolean = isTouchingWater && !isOnGround
+    open fun isAfloat(): Boolean = isTouchingWater && !isOnGround
 
     /**
      * How far into the paddle this entity is, 0 to 1, eased at both ends.
@@ -363,12 +422,20 @@ abstract class HornedEntity(
      * unicorn breathing at the surface has better reason than most to hold its head
      * still.
      *
+     * The charge pulls the other way, and hard: [CHARGE_HEAD_DROP] is what brings the
+     * horn down off its 2.4-block perch to run level at about a player's chest. It is a
+     * lowered lance, and it belongs here rather than in the model for the same reason
+     * the lifts do -- [hornTip] adds the identical angle, and two copies would drift.
+     *
+     * [chargeTicks] is [chargeElapsed]; negative means no charge, and the drop is zero.
+     *
      * Negative is nose-up: pitch grows downward, as the entity's own does.
      */
-    fun poseNod(animationProgress: Float, rear: Float, swim: Float): Float {
-        if (rear <= 0.0f && swim <= 0.0f) return 0.0f
+    fun poseNod(animationProgress: Float, rear: Float, swim: Float, chargeTicks: Float): Float {
+        val drop = Charge.headDrop(chargeTicks) * CHARGE_HEAD_DROP
+        if (rear <= 0.0f && swim <= 0.0f) return drop
         val nod = MathHelper.cos(animationProgress * NOD_RATE) * NOD_AMPLITUDE
-        return rear * (REAR_HEAD_LIFT + nod) + swim * SWIM_HEAD_LIFT
+        return rear * (REAR_HEAD_LIFT + nod) + swim * SWIM_HEAD_LIFT + drop
     }
 
     /**
@@ -401,7 +468,8 @@ abstract class HornedEntity(
         val headRad = MathHelper.lerpAngleDegrees(tickDelta, prevHeadYaw, headYaw) *
             MathHelper.RADIANS_PER_DEGREE
         val pitchRad = MathHelper.lerpAngleDegrees(tickDelta, prevPitch, pitch) *
-            MathHelper.RADIANS_PER_DEGREE + poseNod(age + tickDelta, rear, swim)
+            MathHelper.RADIANS_PER_DEGREE +
+            poseNod(age + tickDelta, rear, swim, chargeElapsed(tickDelta))
         val cosP = MathHelper.cos(pitchRad)
         val sinP = MathHelper.sin(pitchRad)
         val forward = horn.hornForward * cosP + horn.hornUp * sinP
@@ -456,9 +524,20 @@ abstract class HornedEntity(
         return pivot.add(rotated)
     }
 
+    /**
+     * A sparkle, every [Horn.minTicks] to `minTicks + jitterTicks` ticks -- and several
+     * times faster while a charge winds up, which is half of what makes the windup read
+     * as a threat rather than as a stumble.
+     *
+     * The scale is on the *interval*, so a foal's sparse horn and an adult's busy one
+     * thicken by the same factor rather than to the same density. `ceil` keeps it from
+     * ever reaching zero and firing a sparkle every tick.
+     */
     private fun spawnHornSparkles() {
         if (--sparkleCooldown > 0) return
-        sparkleCooldown = horn.minTicks + random.nextInt(horn.jitterTicks)
+        val interval = horn.minTicks + random.nextInt(horn.jitterTicks)
+        sparkleCooldown =
+            MathHelper.ceil(interval * Charge.sparkleIntervalScale(chargeElapsed(1.0f)))
 
         val tip = hornTip(1.0f)
         val offset = randomShellOffset()
@@ -536,6 +615,17 @@ abstract class HornedEntity(
         private const val SWIM_HEAD_LIFT = -0.12f
         private const val NOD_RATE = 0.09f
         private const val NOD_AMPLITUDE = 0.06f
+
+        /**
+         * The charging head, dropped so the horn runs level rather than skyward.
+         *
+         * Fifty-one degrees, and it is measured, not guessed. The adult's tip sits 17px
+         * above and 11.5px ahead of the withers, which is 2.375 blocks up -- over a
+         * player's head. Pitching the head by this brings it to 1.37 blocks and carries
+         * it 1.2 blocks out in front of the chest: a lance at the height of the thing it
+         * is aimed at. Positive is nose-down.
+         */
+        private const val CHARGE_HEAD_DROP = 0.9f
 
         /** One mote per this many blocks of arc, per tick. Tuned by eye. */
         private const val BLOCKS_PER_MOTE = 4.0

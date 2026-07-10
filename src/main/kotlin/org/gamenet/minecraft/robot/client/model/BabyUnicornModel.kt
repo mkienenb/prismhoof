@@ -11,6 +11,7 @@ import net.minecraft.client.render.entity.model.EntityModelLayer
 import net.minecraft.client.render.entity.model.SinglePartEntityModel
 import net.minecraft.util.Identifier
 import net.minecraft.util.math.MathHelper
+import org.gamenet.minecraft.robot.entity.Charge
 import org.gamenet.minecraft.robot.entity.HornedEntity
 
 /**
@@ -55,11 +56,13 @@ class BabyUnicornModel<T : HornedEntity>(private val root: ModelPart) :
         legBackLeft.pitch = -swing * LEG_SWING * limbDistance
 
         // See UnicornModel: locked through the gait, but assigned every frame all
-        // the same, because one model instance serves every foal on screen.
+        // the same, because one model instance serves every foal on screen. So is
+        // body.pitch, which only the charge ever writes.
         legFrontLeftLower.pitch = 0.0f
         legFrontRightLower.pitch = 0.0f
         legBackLeftLower.pitch = 0.0f
         legBackRightLower.pitch = 0.0f
+        body.pitch = 0.0f
 
         // The barrel rises and falls twice per stride -- once per diagonal beat.
         // Nearly twice the adult's lift: the gait is a gambol, not a trot, and a
@@ -101,6 +104,9 @@ class BabyUnicornModel<T : HornedEntity>(private val root: ModelPart) :
         // lands last.
         val rear = entity.rearAmount(1.0f)
         val swim = entity.swimAmount(1.0f)
+        // See UnicornModel: negative unless a charge is running, and declared up here
+        // because poseNod takes it wherever it is called from.
+        val chargeTicks = entity.chargeElapsed(1.0f)
         if (rear > 0.0f || swim > 0.0f) {
             val pose = rear + swim
             // The lean is the running pose's, read off the entity rather than named
@@ -146,12 +152,74 @@ class BabyUnicornModel<T : HornedEntity>(private val root: ModelPart) :
             // us. The three-cosine fidget above would otherwise swing the horn through
             // angles hornTip cannot see, and the arc would anchor off the tip.
             head.yaw = headYaw * DEG_TO_RAD
-            head.pitch = headPitch * DEG_TO_RAD + entity.poseNod(animationProgress, rear, swim)
+            head.pitch = headPitch * DEG_TO_RAD +
+                entity.poseNod(animationProgress, rear, swim, chargeTicks)
             head.roll = 0.0f
 
             // See UnicornModel: without the theta the tuft swings forward under the
             // belly, because TAIL_LIFT is a model-space angle and the body has moved.
             tail.pitch = theta + TAIL_LIFT + pose * TAIL_STREAM
+        }
+
+        // The charge. Read UnicornModel for the derivation; what differs here is only
+        // the amplitudes. A foal gallops with more of everything -- it reaches further,
+        // folds tighter and rocks harder than its parent, on legs half the length.
+        //
+        // A foal cannot charge yet: BabyUnicornEntity's move set is empty until the
+        // `foal` phase. This runs the moment one is added, and no sooner.
+        if (chargeTicks >= 0.0f) {
+            val gallop = Charge.gallopAmount(chargeTicks)
+            val skid = Charge.skidAmount(chargeTicks)
+            val paw = Charge.pawAmount(chargeTicks)
+            val running = gallop + skid
+
+            val beat = Charge.beat(chargeTicks)
+            val fore = MathHelper.cos(beat)
+            val hind = MathHelper.cos(beat + GALLOP_SPLIT)
+
+            legFrontLeft.pitch = MathHelper.lerp(gallop, legFrontLeft.pitch, fore * GALLOP_REACH)
+            legFrontRight.pitch = MathHelper.lerp(gallop, legFrontRight.pitch, fore * GALLOP_REACH)
+            legBackLeft.pitch = MathHelper.lerp(gallop, legBackLeft.pitch, hind * GALLOP_DRIVE)
+            legBackRight.pitch = MathHelper.lerp(gallop, legBackRight.pitch, hind * GALLOP_DRIVE)
+
+            val knee = gallop * GALLOP_KNEE * (1.0f + fore) * 0.5f
+            val hock = -gallop * GALLOP_HOCK * (1.0f - hind) * 0.5f
+            legFrontLeftLower.pitch = knee
+            legFrontRightLower.pitch = knee
+            legBackLeftLower.pitch = hock
+            legBackRightLower.pitch = hock
+
+            val pawSwing = MathHelper.cos(animationProgress * WINDUP_PAW_RATE)
+            legFrontLeft.pitch += paw * (WINDUP_PAW_LEAN + pawSwing * WINDUP_PAW_SWING)
+            legFrontLeftLower.pitch += paw * (WINDUP_PAW_FOLD - pawSwing * WINDUP_PAW_FOLD)
+
+            legFrontLeft.pitch = MathHelper.lerp(skid, legFrontLeft.pitch, -SKID_BRACE)
+            legFrontRight.pitch = MathHelper.lerp(skid, legFrontRight.pitch, -SKID_BRACE)
+            legFrontLeftLower.pitch = MathHelper.lerp(skid, legFrontLeftLower.pitch, SKID_FETLOCK)
+            legFrontRightLower.pitch = MathHelper.lerp(skid, legFrontRightLower.pitch, SKID_FETLOCK)
+            legBackLeft.pitch = MathHelper.lerp(skid, legBackLeft.pitch, SKID_TUCK)
+            legBackRight.pitch = MathHelper.lerp(skid, legBackRight.pitch, SKID_TUCK)
+            legBackLeftLower.pitch = MathHelper.lerp(skid, legBackLeftLower.pitch, -SKID_HOCK)
+            legBackRightLower.pitch = MathHelper.lerp(skid, legBackRightLower.pitch, -SKID_HOCK)
+
+            body.pitch = gallop * MathHelper.cos(beat + GALLOP_PITCH_PHASE) * GALLOP_PITCH -
+                skid * SKID_PITCH
+            body.yaw = MathHelper.lerp(running, body.yaw, 0.0f)
+            body.roll = MathHelper.lerp(running, body.roll, 0.0f)
+            body.pivotY = MathHelper.lerp(gallop, body.pivotY, MathHelper.cos(beat) * GALLOP_BOB)
+            head.pivotY = NECK_Y + body.pivotY
+            tail.pivotY = TAIL_Y + body.pivotY
+
+            tail.pitch = MathHelper.lerp(running, tail.pitch, TAIL_LIFT + GALLOP_TAIL)
+            tail.yaw = MathHelper.lerp(running, tail.yaw, 0.0f)
+
+            // Exactly what HornedEntity.hornTip assumes, plus the head drop that levels
+            // the horn. The three-cosine fidget above would otherwise leave the sparkles
+            // off the tip.
+            head.yaw = headYaw * DEG_TO_RAD
+            head.pitch = headPitch * DEG_TO_RAD +
+                entity.poseNod(animationProgress, rear, swim, chargeTicks)
+            head.roll = 0.0f
         }
     }
 
@@ -190,6 +258,34 @@ class BabyUnicornModel<T : HornedEntity>(private val root: ModelPart) :
         const val HIND_FOLD = 0.55f  // hock, hoof drawn up under the belly
         const val STROKE_SWING = 0.50f  // it thrashes harder than it needs to, as ever
         const val STROKE_FOLD = 0.42f
+
+        // The charge. Charge.kt owns the clock; these are the angles, and the foal
+        // overdoes every one of them against the adult's. Its legs are half as long, so
+        // the same ground costs it more stride, and a gambol is what a foal has instead
+        // of a gallop.
+        const val GALLOP_SPLIT = 3.14159f  // half a cycle: the hind pair against the front
+        const val GALLOP_REACH = 1.10f  // against the adult's 0.95
+        const val GALLOP_DRIVE = 1.00f
+        const val GALLOP_KNEE = 1.40f  // folds tighter, as it does everywhere
+        const val GALLOP_HOCK = 1.05f
+        const val GALLOP_PITCH = 0.22f  // a light body rocks harder
+        const val GALLOP_PITCH_PHASE = 1.5708f  // a quarter cycle behind the forelegs
+        const val GALLOP_BOB = 1.9f  // pixels; it leaves the ground, as its trot does
+        const val GALLOP_TAIL = 0.45f  // less: it is already flagged high
+
+        // The windup's paw, quicker again than the adult's 0.55 -- a foal fidgets even
+        // when it means it.
+        const val WINDUP_PAW_RATE = 0.70f
+        const val WINDUP_PAW_LEAN = -0.34f
+        const val WINDUP_PAW_SWING = 0.42f
+        const val WINDUP_PAW_FOLD = 0.50f
+
+        // The skid.
+        const val SKID_BRACE = 0.95f
+        const val SKID_FETLOCK = 0.12f
+        const val SKID_TUCK = 0.65f
+        const val SKID_HOCK = 0.85f
+        const val SKID_PITCH = 0.34f  // subtracted, so nose-up
 
         val LAYER: EntityModelLayer =
             EntityModelLayer(Identifier.of("robot", "baby_unicorn"), "main")

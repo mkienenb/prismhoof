@@ -21,7 +21,8 @@
       }
     ],
     "fabric-gametest": [
-      "org.gamenet.minecraft.robot.gametest.PoseGameTest"
+      "org.gamenet.minecraft.robot.gametest.PoseGameTest",
+      "org.gamenet.minecraft.robot.gametest.ChargeGameTest"
     ]
   },
   "depends": {

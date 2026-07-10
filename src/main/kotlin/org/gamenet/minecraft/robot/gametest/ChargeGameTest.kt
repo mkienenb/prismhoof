@@ -1,0 +1,320 @@
+package org.gamenet.minecraft.robot.gametest
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest
+import net.minecraft.block.Blocks
+import net.minecraft.entity.EntityType
+import net.minecraft.entity.MovementType
+import net.minecraft.entity.decoration.ArmorStandEntity
+import net.minecraft.test.GameTest
+import net.minecraft.test.TestContext
+import net.minecraft.util.math.BlockPos
+import net.minecraft.util.math.Vec3d
+import org.gamenet.minecraft.robot.RobotMod
+import org.gamenet.minecraft.robot.entity.Attack
+import org.gamenet.minecraft.robot.entity.Charge
+import org.gamenet.minecraft.robot.entity.ChargeAttackGoal
+import org.gamenet.minecraft.robot.entity.Pose
+import org.gamenet.minecraft.robot.entity.UnicornEntity
+
+/**
+ * The charge, in a world, driven a tick at a time.
+ *
+ * The goal is stepped by hand rather than left to the goal selector: what is under test
+ * is the 65-tick script and the heading it commits to, and a selector that only re-checks
+ * `canStart` on even ticks would make the assertions about *which* tick things happen on
+ * unreadable. The goal's own `tick()` is the thing being exercised either way.
+ *
+ * The unicorn is stood on the ground by hand too, because `canStart` requires it and a
+ * gametest's empty structure has no floor to fall onto.
+ *
+ * What this cannot show: whether the gallop reads as a gallop. Only `runClient` does.
+ */
+class ChargeGameTest : FabricGameTest {
+
+    /**
+     * A charge starts, snapshots a heading on the last windup tick, and drives the
+     * unicorn along that heading -- not along the one to where the target has since gone.
+     */
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    fun chargeSnapshotsItsHeadingAndDrivesAlongIt(context: TestContext) {
+        val unicorn = context.spawnEntity(RobotMod.UNICORN, BlockPos(1, 1, 1))
+        faceNorthOnGround(unicorn)
+        val target = spawnTarget(context, unicorn, dx = 0.0, dz = 8.0)
+        unicorn.target = target
+
+        val goal = ChargeAttackGoal(unicorn)
+        context.assertTrue(goal.canStart(), "a target 8 blocks dead ahead is chargeable")
+
+        goal.start()
+        context.assertTrue(unicorn.pose == Pose.CHARGE, "start should enter the charge pose")
+        context.assertTrue(unicorn.poseTicks == 0, "the pose counter starts at zero")
+        context.assertTrue(
+            unicorn.attackCooldown(Attack.CHARGE) == Attack.CHARGE.cooldownTicks,
+            "the charge's cooldown starts when the pose starts",
+        )
+
+        // Windup. It ends with the heading taken and the counter at the run's first tick.
+        repeat(Charge.WINDUP_TICKS) { goal.tick() }
+        context.assertTrue(
+            unicorn.poseTicks == Charge.RUN_BEGINS,
+            "twenty windup ticks should leave the counter at the run's first tick",
+        )
+
+        // Step the target aside, hard: it is now 90 degrees off the snapshotted heading.
+        // A charge that tracked would turn after it.
+        target.setPosition(unicorn.x + 8.0, unicorn.y, unicorn.z)
+
+        goal.tick()
+        val velocity = unicorn.velocity
+        context.assertTrue(
+            velocity.z > Charge.SPEED - 1.0e-6,
+            "the run should drive along the snapshotted +Z heading, not after the target",
+        )
+        context.assertTrue(
+            Math.abs(velocity.x) < 1.0e-6,
+            "a target that stepped aside is charged past, not tracked: x velocity was ${velocity.x}",
+        )
+
+        // And that velocity is displacement, not decoration.
+        val before = unicorn.z
+        unicorn.move(MovementType.SELF, unicorn.velocity)
+        context.assertTrue(
+            unicorn.z - before > Charge.SPEED - 1.0e-6,
+            "the driven velocity should carry the unicorn along the heading",
+        )
+        context.complete()
+    }
+
+    /** The bands are real: nothing inside 6 blocks and nothing past 12 may be charged. */
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    fun chargeRefusesTheDeadBandAndAnythingOutOfRange(context: TestContext) {
+        val unicorn = context.spawnEntity(RobotMod.UNICORN, BlockPos(1, 1, 1))
+        faceNorthOnGround(unicorn)
+        val target = spawnTarget(context, unicorn, dx = 0.0, dz = 8.0)
+        unicorn.target = target
+        val goal = ChargeAttackGoal(unicorn)
+
+        target.setPosition(unicorn.x, unicorn.y, unicorn.z + 5.0)
+        context.assertTrue(!goal.canStart(), "5 blocks is inside the front dead band")
+
+        target.setPosition(unicorn.x, unicorn.y, unicorn.z + 14.0)
+        context.assertTrue(!goal.canStart(), "14 blocks is beyond the charge's reach")
+
+        target.setPosition(unicorn.x + 8.0, unicorn.y, unicorn.z)
+        context.assertTrue(!goal.canStart(), "8 blocks off the flank is not a charge")
+
+        target.setPosition(unicorn.x, unicorn.y, unicorn.z + 8.0)
+        context.assertTrue(goal.canStart(), "8 blocks dead ahead is")
+
+        unicorn.setOnGround(false)
+        context.assertTrue(!goal.canStart(), "a charge needs its feet on the ground")
+        context.complete()
+    }
+
+    /** A charge that is torn down mid-run clears the pose and charges the global lockout. */
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    fun stoppingMidRunRunsTheSameCleanupAsFinishing(context: TestContext) {
+        val unicorn = context.spawnEntity(RobotMod.UNICORN, BlockPos(1, 1, 1))
+        faceNorthOnGround(unicorn)
+        unicorn.target = spawnTarget(context, unicorn, dx = 0.0, dz = 8.0)
+
+        val goal = ChargeAttackGoal(unicorn)
+        goal.start()
+        repeat(Charge.WINDUP_TICKS + 5) { goal.tick() }
+        context.assertTrue(unicorn.pose == Pose.CHARGE, "should still be charging mid-run")
+
+        goal.stop()
+
+        context.assertTrue(!unicorn.isPosing, "stopping should clear the pose")
+        context.assertTrue(unicorn.poseTicks == 0, "and zero the counter")
+        context.assertTrue(
+            unicorn.attackLockout > 0,
+            "every end of a charge earns the global attack lockout",
+        )
+        context.complete()
+    }
+
+    /**
+     * A charge whose entity is ticked by the server runs its full thirty ticks and covers
+     * the ground it is supposed to cover.
+     *
+     * The one test here that needs a real world tick, and the only kind that could ever
+     * have caught the bug it was written for. `ChargeAttackGoal.stalled` asks how far the
+     * unicorn actually moved last tick; the first version asked `entity.prevX`, which
+     * `Entity.baseTick` has already set equal to `x` by the time any goal runs. Every
+     * hand-driven test above passed -- their entities never move, so no displacement is
+     * the expected answer -- while in game the run died three ticks in and skidded.
+     *
+     * Only `travel` makes the two disagree, and only the server calls `travel`.
+     *
+     * Which forces the setup below, and both halves of it were learned the hard way:
+     *
+     * - **The AI stays on.** `MobEntity.canMoveVoluntarily()` is `super && !isAiDisabled()`,
+     *   so a `NoAI` mob never reaches `travel` -- it does not even fall. Switching off the
+     *   AI to force a hand-driven start switches off the one call this test exists to
+     *   exercise, and the run then "stalls" on its third sample having never moved.
+     * - **The unicorn is held on its mark until the charge starts.** `ChargeAttackGoal` is
+     *   priority 1 and preempts the wander goal the moment `canStart` is true, but a
+     *   wandering unicorn is rarely 6-to-12 blocks from the stand and pointed at it, so
+     *   `canStart` was mostly false and the charge began anywhere in the first ~550 ticks.
+     *   A fixed assertion tick failed about half of all runs on a charge that was working
+     *   perfectly and had merely not started yet. When the charge *starts* is the goal
+     *   selector's business and is not what is under test here.
+     */
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
+    fun aChargeTickedByTheServerRunsItsFullLength(context: TestContext) {
+        buildRunway(context)
+        val unicorn = context.spawnEntity(RobotMod.UNICORN, BlockPos(2, 3, 2))
+        val target = context.spawnEntity(EntityType.ARMOR_STAND, BlockPos(2, 3, 2))
+
+        var mark: Vec3d? = null
+        var chargeSeen = false
+        var runBeganAt: Vec3d? = null
+        var runEndedAt: Vec3d? = null
+        var furthestTick = 0
+        var asserted = false
+        // The load-bearing observation. `poseTicks == RECOVERY_BEGINS` cannot tell a
+        // completed run from an aborted one -- an early end *jumps* the counter to that
+        // value. Only a run that ticked all thirty of its ticks ever takes the value
+        // before it, so that is what proves the run was not cut short.
+        var sawLastRunTick = false
+
+        context.runAtTick(2) {
+            target.setPosition(unicorn.x, unicorn.y, unicorn.z + 9.0)
+            unicorn.target = target
+            faceNorthOnGround(unicorn)
+            mark = unicorn.pos
+        }
+
+        // Sample once per tick. The counter advances by exactly one per tick, so every
+        // value it takes is seen exactly once, and the run's two endpoints can be caught
+        // by the tick they fall on rather than by guessing when they will come round.
+        for (tick in 3L..190L) {
+            context.runAtTick(tick) {
+                if (asserted) return@runAtTick
+
+                if (unicorn.pose == Pose.CHARGE) {
+                    chargeSeen = true
+                    val elapsed = unicorn.poseTicks
+                    if (elapsed > furthestTick) furthestTick = elapsed
+                    if (elapsed == Charge.RUN_BEGINS && runBeganAt == null) runBeganAt = unicorn.pos
+                    if (elapsed == Charge.RECOVERY_BEGINS - 1) sawLastRunTick = true
+                    if (elapsed == Charge.RECOVERY_BEGINS && runEndedAt == null) {
+                        runEndedAt = unicorn.pos
+                    }
+                    return@runAtTick
+                }
+
+                if (!chargeSeen) {
+                    // Undo whatever the wander goal did. Nothing here touches the charge:
+                    // once the pose is entered this branch is never taken again, and the
+                    // windup is free to shuffle the unicorn about as it likes.
+                    val at = mark ?: return@runAtTick
+                    unicorn.refreshPositionAndAngles(at.x, at.y, at.z, 0.0f, 0.0f)
+                    unicorn.setVelocity(Vec3d.ZERO)
+                    faceNorthOnGround(unicorn)
+                    unicorn.target = target
+                    return@runAtTick
+                }
+
+                // Out of the pose, having been in it: the charge is over, so judge it now.
+                asserted = true
+                context.assertTrue(runBeganAt != null, "the charge never reached its run")
+
+                val began = runBeganAt!!
+                val ended = runEndedAt
+                context.assertTrue(
+                    ended != null,
+                    "the run never reached its recovery: it stopped at tick $furthestTick of " +
+                        "${Charge.RECOVERY_BEGINS}, having been cut short",
+                )
+                context.assertTrue(
+                    sawLastRunTick,
+                    "the run was cut short: it never ticked ${Charge.RECOVERY_BEGINS - 1}, so " +
+                        "an early end jumped the counter to ${Charge.RECOVERY_BEGINS}",
+                )
+                // The full `SPEED * RUN_TICKS`, to within floating point. There is no
+                // friction to lose: `run` writes the velocity and `move` spends all of it,
+                // every tick. Measured at 13.4999 -- the margin is for the arithmetic.
+                val covered = horizontalDistance(began, ended!!)
+                context.assertTrue(
+                    covered > Charge.REACH - 0.1,
+                    "the run covered only $covered blocks, not ${Charge.REACH}; it must " +
+                        "overshoot its target, and a 9-block target sits well inside that",
+                )
+                context.complete()
+            }
+        }
+    }
+
+    /**
+     * Stone under the whole run, and no barrier in front of it.
+     *
+     * The barrier is the point. `StructureTestUtil` encloses every gametest structure in
+     * a shell of `minecraft:barrier`, and a 13.5-block charge out of a small structure
+     * hits that shell about five blocks in -- which sets `horizontalCollision`, which is
+     * exactly the frontal-collision end that `ChargeAttackGoal.runEnds` is specified to
+     * take. The goal was never wrong here; the arena was three blocks deep.
+     *
+     * So clear the shell along the corridor and floor it. The runway is wide because the
+     * unicorn's spawn yaw is arbitrary: the heading is snapshotted from the *positions*,
+     * so the run goes +Z, but it is cheap to be generous.
+     *
+     * The chunks are forced for a reason that cost an afternoon. GameTest force-loads only
+     * the chunks around the structure, and **an entity in an unloaded chunk is not ticked**.
+     * A 13.5-block charge leaves that neighbourhood, so the unicorn would silently stop
+     * ticking partway down the runway: its pose stayed `CHARGE`, its `poseTicks` froze
+     * wherever it had got to, and the run never reached its recovery. Whether that happened
+     * depended on where in its chunk the randomly-placed structure landed, which is why the
+     * test failed perhaps half the time and passed the other half with the same code.
+     */
+    private fun buildRunway(context: TestContext) {
+        val origin = context.getAbsolutePos(BlockPos(0, 0, 0))
+        for (cx in -2..3) {
+            for (cz in -2..3) {
+                context.world.setChunkForced((origin.x shr 4) + cx, (origin.z shr 4) + cz, true)
+            }
+        }
+        for (x in -14..18) {
+            for (z in -14..30) {
+                context.world.setBlockState(origin.add(x, 2, z), Blocks.STONE.defaultState)
+                // Head height and then some: the shell is taller than the unicorn.
+                for (y in 3..8) {
+                    val pos = origin.add(x, y, z)
+                    if (context.world.getBlockState(pos).isOf(Blocks.BARRIER)) {
+                        context.world.setBlockState(pos, Blocks.AIR.defaultState)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun horizontalDistance(from: Vec3d, to: Vec3d): Double {
+        val dx = to.x - from.x
+        val dz = to.z - from.z
+        return Math.sqrt(dx * dx + dz * dz)
+    }
+
+    /** Yaw zero faces +Z. `canStart` reads bodyYaw, and requires the ground. */
+    private fun faceNorthOnGround(unicorn: UnicornEntity) {
+        unicorn.bodyYaw = 0.0f
+        unicorn.headYaw = 0.0f
+        unicorn.yaw = 0.0f
+        unicorn.setOnGround(true)
+    }
+
+    /**
+     * Something alive to charge at, placed in absolute coordinates so it can sit outside
+     * the test structure -- the charge's own range band is wider than the structure is.
+     */
+    private fun spawnTarget(
+        context: TestContext,
+        unicorn: UnicornEntity,
+        dx: Double,
+        dz: Double,
+    ): ArmorStandEntity {
+        val stand = context.spawnEntity(EntityType.ARMOR_STAND, BlockPos(1, 1, 1))
+        stand.setPosition(unicorn.x + dx, unicorn.y, unicorn.z + dz)
+        return stand
+    }
+}

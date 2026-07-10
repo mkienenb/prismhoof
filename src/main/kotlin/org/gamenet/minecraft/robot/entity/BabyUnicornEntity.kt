@@ -70,10 +70,13 @@ class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
         // that sixteen leaves the adult's.
         private const val SWIM_SINK = 0.375  // 6 / 16
 
-        // Fragile and quick, which is what being small buys you.
+        // Fragile and quick, which is what being small buys you. The attack damage is
+        // declared but unreachable: the foal's move set is empty until the `foal` phase,
+        // so it has nothing to hit with. See UnicornEntity for what is already upstream.
         fun createBabyUnicornAttributes(): DefaultAttributeContainer.Builder =
             MobEntity.createMobAttributes()
                 .add(EntityAttributes.GENERIC_MAX_HEALTH, 8.0)
                 .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.42)
+                .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 1.0)
     }
 }

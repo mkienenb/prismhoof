@@ -1,6 +1,7 @@
 package org.gamenet.minecraft.robot.entity
 
 import net.minecraft.entity.EntityType
+import net.minecraft.entity.ai.goal.ActiveTargetGoal
 import net.minecraft.entity.ai.goal.LookAroundGoal
 import net.minecraft.entity.ai.goal.LookAtEntityGoal
 import net.minecraft.entity.ai.goal.SwimGoal
@@ -15,16 +16,29 @@ import net.minecraft.world.World
 class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
     HornedEntity(type, world, HORN, REAR, SWIM_SINK) {
 
+    /** An adult charges. The stomp and the kick arrive with their own goals. */
+    override val attackProfile = AttackProfile(setOf(Attack.CHARGE))
+
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))
+        // The attack, above everything that could steer it. A charge that a wander goal
+        // is allowed to nudge is a chase.
+        goalSelector.add(1, ChargeAttackGoal(this))
         // Above the wander and look goals: while a rainbow runs it must hold the
         // MOVE and LOOK controls, or the anchors drift and the arc shears.
-        goalSelector.add(1, RainbowPoseGoal(this))
+        goalSelector.add(2, RainbowPoseGoal(this))
+        // Below the attacks, and it only runs when none of them is legal.
+        goalSelector.add(3, RepositionGoal(this))
         // Wanders faster than the bipeds do -- the trot in UnicornModel.setAngles
         // is scaled by limbDistance, so a slow amble barely animates.
-        goalSelector.add(2, WanderAroundFarGoal(this, 1.2))
-        goalSelector.add(3, LookAtEntityGoal(this, PlayerEntity::class.java, 10.0f))
-        goalSelector.add(4, LookAroundGoal(this))
+        goalSelector.add(4, WanderAroundFarGoal(this, 1.2))
+        goalSelector.add(5, LookAtEntityGoal(this, PlayerEntity::class.java, 10.0f))
+        goalSelector.add(6, LookAroundGoal(this))
+
+        @Suppress("KotlinConstantConditions")
+        if (FORCED_FOR_TESTING_DO_NOT_COMMIT) {
+            targetSelector.add(1, ActiveTargetGoal(this, PlayerEntity::class.java, true))
+        }
     }
 
     /**
@@ -41,6 +55,22 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
         super.isAfloat() && world.getFluidState(blockPos.down()).isIn(FluidTags.WATER)
 
     companion object {
+        /**
+         * Forces every player into active hostile targeting. **Never the shipped
+         * behavior**, and it is committed as `false`.
+         *
+         * Until the `undead-hostility-and-anger` and `territory` phases land there is no
+         * other way for a unicorn to acquire a target, and an attack goal with no target
+         * can be neither watched nor tuned. Flip it to `true`, look at the charge, flip
+         * it back. It writes no anger state and exercises no territorial lapse: it puts a
+         * target in front of the goals and does nothing else, so nothing observed through
+         * it says anything about how a unicorn decides to attack.
+         *
+         * The token is exact so `grep -rn "FORCED" src/main/kotlin/` finds it before a
+         * commit, as the project's convention requires.
+         */
+        const val FORCED_FOR_TESTING_DO_NOT_COMMIT = false
+
         // UnicornModel's head pivot is (0, 3, -8); its horn_tip cuboid centres on
         // (0, -16, -11.5) from there. See HornedEntity.Horn for the unit conversion.
         private val HORN = Horn(
@@ -86,9 +116,19 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
         // riding proud, which reads as a unicorn standing on the sea.
         private const val SWIM_SINK = 1.0  // 16 / 16
 
+        /**
+         * Only the three that are not already registered upstream.
+         * `createLivingAttributes()` brings knockback and knockback resistance, and
+         * `createMobAttributes()` adds follow range on top of it.
+         *
+         * The attack damage is the charge's, and it is declared here even though nothing
+         * reads it yet -- the hit lands in `charge-impact`. Movement speed is the amble,
+         * and the charge is deliberately not a multiple of it; see [Charge.SPEED].
+         */
         fun createUnicornAttributes(): DefaultAttributeContainer.Builder =
             MobEntity.createMobAttributes()
                 .add(EntityAttributes.GENERIC_MAX_HEALTH, 20.0)
                 .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.35)
+                .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 6.0)
     }
 }
