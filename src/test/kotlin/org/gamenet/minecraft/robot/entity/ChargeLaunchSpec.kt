@@ -35,7 +35,7 @@ class ChargeLaunchSpec : ShouldSpec({
             horizontal(v.x, v.z) shouldBe (ChargeLaunch.HORIZONTAL_CLAMP plusOrMinus 1e-9)
             v.x shouldBe (hx * ChargeLaunch.HORIZONTAL_CLAMP plusOrMinus 1e-9)
             v.z shouldBe (hz * ChargeLaunch.HORIZONTAL_CLAMP plusOrMinus 1e-9)
-            // Vertical is the (still provisional) vertical clamp, and it is the larger one.
+            // Vertical is the vertical clamp (1.15, observed by gametest), and the larger one.
             v.y shouldBe (ChargeLaunch.VERTICAL_CLAMP plusOrMinus 1e-9)
             v.y shouldBeGreaterThan horizontal(v.x, v.z)
         }
@@ -57,7 +57,7 @@ class ChargeLaunchSpec : ShouldSpec({
             horizontal(v.x, v.z) shouldBe (ChargeLaunch.HORIZONTAL_CLAMP plusOrMinus 1e-9)
         }
 
-        should("hold vertical at the provisional clamp on overspeed") {
+        should("hold vertical at the observed clamp on overspeed") {
             val v = ChargeLaunch.launchVelocity(hx, hz, Charge.SPEED * 3.0, knockbackResistance = 0.0)
             v.y shouldBe (ChargeLaunch.VERTICAL_CLAMP plusOrMinus 1e-9)
         }
@@ -114,7 +114,7 @@ class ChargeLaunchSpec : ShouldSpec({
     }
 
     context("the shipped figures the clamps and the arc are stated against") {
-        should("pin the horizontal clamp, the provisional vertical clamp, and the decays") {
+        should("pin the horizontal clamp, the observed vertical clamp, and the decays") {
             ChargeLaunch.HORIZONTAL_CLAMP shouldBe 0.85
             ChargeLaunch.VERTICAL_CLAMP shouldBe 1.15
             ChargeLaunch.HORIZONTAL_DECAY_PER_TICK shouldBe 0.91

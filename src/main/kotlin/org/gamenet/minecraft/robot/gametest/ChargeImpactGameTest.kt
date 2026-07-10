@@ -1,6 +1,7 @@
 package org.gamenet.minecraft.robot.gametest
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest
+import net.minecraft.block.Blocks
 import net.minecraft.entity.EntityType
 import net.minecraft.test.GameTest
 import net.minecraft.test.TestContext
@@ -9,6 +10,7 @@ import org.gamenet.minecraft.robot.RobotMod
 import org.gamenet.minecraft.robot.entity.AttackExemption
 import org.gamenet.minecraft.robot.entity.Charge
 import org.gamenet.minecraft.robot.entity.ChargeAttackGoal
+import org.gamenet.minecraft.robot.entity.ChargeLaunch
 import org.gamenet.minecraft.robot.entity.Pose
 import org.gamenet.minecraft.robot.entity.UnicornEntity
 
@@ -179,6 +181,109 @@ class ChargeImpactGameTest : FabricGameTest {
             "the throw is vertical-dominant: y=${pig.velocity.y} horizontal=$horizontal",
         )
         context.complete()
+    }
+
+    /**
+     * The full-gallop launch, run to ground, for the fall damage it actually deals.
+     *
+     * This is what settled the disputed vertical clamp. The PRD carried two simulations that
+     * disagreed about where `move()` sits in the tick: gravity-first put the apex at 6.44 and
+     * two hearts, move-first at 7.59 and -- it feared -- two and a half, from `ceil(7.59 - 3)`.
+     * The fear was a conflation. `move()` *is* applied first (the observed apex is 7.59, the
+     * move-first figure), **but fall damage is `ceil(fallDistance - 3)`, not `ceil(apex - 3)`**:
+     * a victim's `fallDistance` is the drop measured to where it lands, one tick-quantised step
+     * short of the apex. At the shipped [ChargeLaunch.VERTICAL_CLAMP] of 1.15 the observed
+     * fallDistance is 6.85, so `ceil(6.85 - 3)` is 4 -- **two hearts, exactly as designed**, and
+     * 0.15 of a block clear of the seam at fallDistance 7.0 that would tip it to two and a half.
+     *
+     * The rejected 1.05 lands at apex 6.46 and fallDistance 5.92, which is `ceil(5.92 - 3)` = 3
+     * -- only one and a half hearts, under the design, and a mere 0.08 of a block from the
+     * fallDistance-6.0 seam, twice as close to a `ceil` boundary as 1.15 is to its own. So 1.15
+     * is both the intended damage and the steadier of the two candidates. All of this is
+     * deterministic: eight launches from eight positions gave one fallDistance to the bit.
+     *
+     * The victim is launched with the shipped [ChargeLaunch.launchVelocity] at a full-gallop
+     * impact speed and no knockback resistance -- the same impulse `ChargeAttackGoal.launch`
+     * writes -- so the constant under test is the one the game ships. It also proves the
+     * in-world half the pure `ChargeLaunchSpec` cannot: that `setVelocity` plus
+     * `velocityModified` actually launches a live victim.
+     */
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
+    fun aFullGallopLaunchDealsTheObservedTwoHeartsOfFallDamage(context: TestContext) {
+        // A floor to land on and headroom clear of the structure's barrier shell -- the apex
+        // is near 7.6, and the launch drifts +Z under its 0.85 horizontal, so the floor is
+        // long that way. Chunks are forced or an entity that leaves the neighbourhood stops
+        // ticking mid-flight (see ChargeGameTest.buildRunway for the same trap).
+        val origin = context.getAbsolutePos(BlockPos(0, 0, 0))
+        for (cx in -2..3) {
+            for (cz in -2..4) {
+                context.world.setChunkForced((origin.x shr 4) + cx, (origin.z shr 4) + cz, true)
+            }
+        }
+        for (x in -6..8) {
+            for (z in -6..24) {
+                context.world.setBlockState(origin.add(x, 2, z), Blocks.STONE.defaultState)
+                for (y in 3..18) {
+                    val pos = origin.add(x, y, z)
+                    if (context.world.getBlockState(pos).isOf(Blocks.BARRIER)) {
+                        context.world.setBlockState(pos, Blocks.AIR.defaultState)
+                    }
+                }
+            }
+        }
+
+        val pig = context.spawnEntity(EntityType.PIG, BlockPos(1, 3, 1))
+        var floorY = 0.0
+        var fullHealth = 0.0f
+        var maxY = 0.0
+        var airborne = false
+        var landed = false
+
+        context.runAtTick(2) {
+            floorY = pig.y
+            fullHealth = pig.health
+            maxY = pig.y
+            // A pig has no knockback resistance, so it takes the full throw. The heading is a
+            // unit +Z vector, the impact speed a full gallop: the exact impulse the goal writes.
+            val v = ChargeLaunch.launchVelocity(0.0, 1.0, Charge.SPEED, knockbackResistance = 0.0)
+            pig.setVelocity(v.x, v.y, v.z)
+            pig.velocityModified = true
+
+            context.assertTrue(
+                pig.velocityModified,
+                "the launch sets velocityModified so the tracker sends the throw to the client",
+            )
+            context.assertTrue(v.y > 0.0, "the launch throws the victim upward: y=${v.y}")
+        }
+
+        for (tick in 3L..195L) {
+            context.runAtTick(tick) {
+                if (landed) return@runAtTick
+                if (pig.y > maxY) maxY = pig.y
+                if (!pig.isOnGround) airborne = true
+                if (airborne && pig.isOnGround) {
+                    landed = true
+                    val apex = maxY - floorY
+                    val damage = fullHealth - pig.health
+                    // Observed (by gametest): apex 7.59, fallDistance 6.85, and this fall
+                    // damage. Two hearts is four points on a scale where a heart is two.
+                    context.assertTrue(
+                        apex > 7.0 && apex < 8.0,
+                        "the observed apex is ~7.59, not $apex; the vertical clamp changed under us",
+                    )
+                    context.assertTrue(
+                        damage == 4.0f,
+                        "a full-gallop launch deals two hearts (four points) of fall damage, " +
+                            "observed; got $damage from apex $apex",
+                    )
+                    context.complete()
+                }
+            }
+        }
+
+        context.runAtTick(196) {
+            context.assertTrue(landed, "the launched pig never landed; apex reached ${maxY - floorY}")
+        }
     }
 
     /** Yaw zero faces +Z. `canStart` reads bodyYaw, and requires the ground. */

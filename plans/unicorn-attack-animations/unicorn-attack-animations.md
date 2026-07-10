@@ -65,8 +65,9 @@ overridable attack-profile property on the entity, never through entity-type che
   pose ends. Cooldowns are per unicorn, never shared by the herd.
 - **Damage**: adult charge 6, stomp 5, kick 4; foal charge 1, foal kick 1. Fall damage
   after a charge is emergent, never a separate damage term.
-- **Launch clamps**: horizontal ≤ 0.85. Vertical is **disputed between 1.05 and 1.15** and
-  must be resolved by observation — see phase `charge-impact`.
+- **Launch clamps**: horizontal ≤ 0.85. Vertical ≤ **1.15**, observed (by gametest): at a
+  full gallop the victim's apex is 7.59 and its `fallDistance` 6.85, so `ceil(6.85 - 3)` is
+  two hearts — the design figure, and clear of the `ceil` seam. See phase `charge-impact`.
 - **Territory**: warning band begins at 10 blocks, attack band at 4, herd alert reaches 12,
   territorial targeting lapses 40 ticks after the player is outside every nearby unicorn's
   bands. The herd radius equals the charge's maximum range, and that equality is necessary

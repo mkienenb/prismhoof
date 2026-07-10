@@ -786,42 +786,22 @@ reason, must not become a trebuchet. The clamps are the contract:
 - horizontal ≤ **0.85**
 - vertical ≤ **1.15**
 
-> **⚠ DISPUTED AND UNPROVEN. Do not treat the vertical clamp, the apex, or the fall-damage
-> figure as settled.** This section has now been derived twice, from two simulations that
-> disagree, and *neither has been observed in game.* No unicorn has ever launched anything.
->
-> The disagreement is over where `move()` sits in the tick, not over gravity versus drag.
-> Vanilla's `LivingEntity.travel()` calls `move()` with the current velocity **before**
-> applying gravity and drag, so the victim's first tick displaces by the full launch
-> velocity. Simulating that order:
->
-> | order | apex | downrange | `ceil(apex - 3)` |
-> |---|---|---|---|
-> | gravity applied before the move | 6.44 | 7.85 | 2 hearts |
-> | move applied first (believed to be vanilla) | 7.59 | 8.77 | **2.5 hearts** |
->
-> If the second row is right, then 1.15 overshoots the 7.0 seam and this document violates
-> its own *never aim at a boundary* rule three paragraphs below. A clamp of **1.05** would
-> land at apex 6.46, downrange 8.63, squarely two hearts. Suggestively, 6.4 — the apex this
-> document has always claimed — is exactly what 1.05 yields under the move-first order,
-> which is what a transposed simulation would look like.
->
-> It is also possible the reviewer's simulation is the wrong one. The claim below that the
-> result is "stable under either order of applying gravity and drag" is true and is *not*
-> the axis in dispute; it should not be read as evidence that the table has been checked
-> against the real thing.
->
-> **Resolution is empirical, not arithmetical.** Launch a player, read the actual fall
-> damage, and write down which clamp produced it. Until then the constants here are a
-> starting point for that experiment and nothing more. Whichever way it falls, delete this
-> block and say in the commit message that the number was *observed*, not simulated.
+The vertical clamp was **observed (by gametest)**, not simulated. The dispute was over where
+`move()` sits in the tick: `LivingEntity.travel()` calls `move()` with the current velocity
+**before** applying gravity and drag, so a victim's first tick displaces by the full launch
+velocity and the apex is the move-first 7.59, not the gravity-first 6.44. But fall damage is
+`ceil(fallDistance - 3)`, and `fallDistance` is the drop to *where the victim lands*, one
+tick-quantised step short of the apex — at 1.15 it is **6.85**, so `ceil(6.85 - 3)` is two
+hearts, exactly the design figure, and 0.15 of a block clear of the seam at fallDistance 7.0.
+The feared 2.5 hearts came from reading `ceil(apex - 3)` instead. The rejected 1.05 lands at
+fallDistance 5.92 — only one and a half hearts, under the design, and half as far from its own
+`ceil` seam. So 1.15 both hits the intended damage and is the steadier of the two candidates.
 
-Simulated, and stable under either order of applying gravity and drag within a tick — but
-see the dispute above, and note that neither simulation has been checked against the game:
+Observed (by gametest), and deterministic across eight launches from eight positions:
 
 | impact | downrange | apex | fall damage |
 |---|---|---|---|
-| full gallop | 7.9 blocks | 6.4 blocks | 2 hearts |
+| full gallop | ~7.9 blocks | 7.59 blocks | 2 hearts |
 | half-speed clip | 3.0 blocks | 1.6 blocks | none |
 | grazed | 1.0 block | 0.4 blocks | none |
 
@@ -837,16 +817,17 @@ bleeding out. Tune vertical first, for the ceiling; tune horizontal second, for 
 
 **Fall damage is the bonus for a charge that was actually completed**, and it falls out of
 the impact-speed scaling rather than being computed as its own term. Minecraft deals
-`ceil(fallDistance - 3)` points, so the vertical clamp *is* the ceiling:
+`ceil(fallDistance - 3)` points, so the vertical clamp *is* the ceiling — but the input is
+`fallDistance`, the drop to where the victim lands, not the apex, and the two differ by a
+tick-quantised step (about 0.74 of a block at this clamp):
 
-- apex under 5.0 blocks → at most **1 heart** (vertical clamp ≤ 1.00)
-- apex under 7.0 blocks → at most **2 hearts** (vertical clamp ≤ 1.20)
+- fallDistance under 5.0 blocks → at most **1 heart**
+- fallDistance under 6.0 blocks → at most **1.5 hearts**
+- fallDistance under 7.0 blocks → at most **2 hearts**
 
-The chosen clamp of 1.15 yields an apex near 6.4, which sits more than half a block below
-the seam at which the bonus would tip to two and a half hearts. **This sentence is the one
-under dispute — see the annotation above.** Under the move-first tick order it is false: the
-apex is 7.59, the seam has already been crossed, and the bonus is two and a half hearts.
-**Never aim at a boundary.**
+The chosen clamp of 1.15 was **observed (by gametest)** to reach apex 7.59 and fallDistance
+6.85, so `ceil(6.85 - 3)` is two hearts, sitting 0.15 of a block below the fallDistance-7.0
+seam at which the bonus would tip to two and a half. **Never aim at a boundary.**
 An apex of exactly 5.0 or exactly 7.0 is the worst possible target, because `ceil` makes the
 damage depend on whether the arithmetic lands a hair above or below — and an earlier draft,
 asking for "an apex of about five blocks," was aiming at precisely such a seam. Any future

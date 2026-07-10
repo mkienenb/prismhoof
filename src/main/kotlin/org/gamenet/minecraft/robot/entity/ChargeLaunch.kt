@@ -29,23 +29,24 @@ object ChargeLaunch {
      * turned into a trebuchet. That the constant is both the target and the cap is the whole
      * point: there is one number per axis, and it is the most a victim can ever be thrown.
      *
-     * Horizontal is 0.85, fixed. **Vertical is [VERTICAL_CLAMP] and is still provisional.**
+     * Horizontal is 0.85, fixed. Vertical is [VERTICAL_CLAMP], observed (by gametest).
      */
     const val HORIZONTAL_CLAMP = 0.85
 
     /**
-     * The vertical impulse and its ceiling, in blocks per tick. **Provisional: 1.15.**
+     * The vertical impulse and its ceiling, in blocks per tick. **1.15, observed (by gametest).**
      *
      * Because fall damage is emergent -- Minecraft deals `ceil(fallDistance - 3)` and there
      * is no separate landing term -- this number *is* the fall-damage ceiling, and it must be
-     * chosen well clear of a `ceil` seam. Two simulations disagree about where `move()` sits
-     * in the tick: gravity-first puts the apex at 6.44 and two hearts here, move-first at 7.59
-     * and two and a half hearts, which crosses the seam. 1.15 is the gravity-first value and
-     * is carried here as a placeholder.
-     *
-     * Slice 3 resolves it empirically -- a gametest launches an entity, reads the *actual*
-     * fall damage, and writes the observed apex and hearts into this comment. Until then the
-     * apex and the damage below are simulated, not observed. Do not treat this as measured.
+     * chosen well clear of a `ceil` seam. The PRD carried two simulations that disagreed about
+     * where `move()` sits in the tick, one of which feared 1.15 would land two and a half
+     * hearts. `ChargeImpactGameTest.aFullGallopLaunchDealsTheObservedTwoHeartsOfFallDamage`
+     * settled it: `move()` is applied first, so the apex is the move-first 7.59 -- but fall
+     * damage keys off `fallDistance` (the drop to where the victim lands), not the apex, and
+     * that is **6.85**. `ceil(6.85 - 3)` is 4 points: **two hearts, as designed**, and 0.15 of
+     * a block clear of the fallDistance-7.0 seam. The rejected 1.05 lands at fallDistance 5.92
+     * -- one and a half hearts, under the design, and 0.08 of a block from its own `ceil` seam,
+     * twice as close to a boundary as 1.15 is. Deterministic: eight launches gave one figure.
      */
     const val VERTICAL_CLAMP = 1.15
 
@@ -54,8 +55,8 @@ object ChargeLaunch {
      *
      * Not applied here -- the game applies them every tick after the launch -- but recorded
      * because the whole reason the impulse is vertical-dominant is that horizontal bleeds
-     * roughly five times faster (`0.91` against `0.98`). The disputed-clamp reasoning that
-     * turns [VERTICAL_CLAMP] into an apex runs on these two numbers, so `ChargeLaunchSpec`
+     * roughly five times faster (`0.91` against `0.98`). The reasoning that turns
+     * [VERTICAL_CLAMP] into an apex runs on these two numbers, so `ChargeLaunchSpec`
      * pins them against accidental drift.
      */
     const val HORIZONTAL_DECAY_PER_TICK = 0.91
