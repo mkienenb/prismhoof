@@ -1619,57 +1619,273 @@ player finds out the hard way.
 
 ### Future design work
 
-The first-playable pass deliberately closes the bootstrap loop and leaves later campaign
-systems for their own design pass. The next PRD review should address these topics before
-implementation begins on their systems:
+The first-playable pass deliberately closes the bootstrap loop. These are the later-campaign
+design decisions that should guide the next implementation plans. They are intentionally
+less numeric than the milestone sections above; exact radii, timers, costs, and drop rates
+remain playtest tuning.
 
-- **Later anchor progression.** After the first-anchor milestone is played, define second
-  and later anchor tiers: deeper arenas, minions, faster or stranger pulse rhythms, unstable
-  dormancy, stronger siege requirements, guardian ability escalation, and how bell shrines,
-  hues, higher-tier prisms, and co-op rainbow become more important without invalidating the
-  first anchor's solo/no-kill baseline.
-- **Later shrine progression.** After basic bell shrines are played, decide whether special
-  village variants, bespoke shrine ruins, hue-gated shrines, or shrine-to-shrine navigation
-  are worth adding beyond the fixed village-bell landmark loop.
-- **Hue economy.** Turn the seven thematic hue sources into concrete item, loot, recipe,
-  and prism-fuel rules, including redundancy requirements for bad world seeds.
-- **Higher-tier prisms.** Define beacon-pattern multiblocks, material tiers, hue feeding,
-  growth-over-time, colour depth caps, source limits, and underground balance.
-- **Crafting-grid unlock.** Specify the post-onboarding transmutation chain that creates the
-  crafting-grid focus and the rules for vanilla recipe outputs that contradict the unicorn
-  body.
-- **Full telekinesis and storage.** Decide when ordinary inventory and containers become
-  usable, how stack movement works, how storage is represented without hands, and what
-  remains impossible.
-- **Death cairns.** Design item storage, cairn cleansing, death-corruption source creation,
-  respawn interactions, multiplayer access, and migration away from v1 focus despawn
-  exceptions.
-- **Combat milestone.** Define offensive foci, horn charge, corrupted mob mechanics,
-  mana-drop rates, guardian scaling, and the line between emergency hoof kick and real
-  combat builds.
-- **Co-op rainbow and solo beam.** Specify pairing range, channel rules, visual language,
-  healing footprint, anchor interaction, solo-beam rate, and two-client validation
-  requirements.
-- **Travel progression.** Design raft, water-walking, frost-walking, levitation, flight,
-  and bore-spell upgrades without undermining the horse-sized body constraint.
-- **Navigation tools.** Decide whether later player-facing maps, compasses, landmarks, or
-  territory views are needed after v1 proves that colour is readable in-world.
-- **Nether and End reinterpretation.** If these dimensions return after v1, redesign them as
-  corruption content rather than vanilla progression routes.
-- **Public packaging.** Define Modrinth `.mrpack` metadata, asset/version verification,
-  save migration policy, debug-command documentation, and how strongly to message the
-  intentional hitbox constraints.
+**Later anchors escalate the same loop, not a new loop.** The first anchor teaches combat,
+siege, pulse timing, and cleanse reward. Later anchors keep those four verbs and increase
+pressure through arena context, corruption depth, pulse variation, guardian abilities,
+minions, and resource requirements. They do not abandon the solo/no-kill contract; every
+required anchor tier must still have a combat route and a siege route. Co-op rainbow,
+shrines, hues, and higher-tier prisms make the later routes faster, safer, or more efficient,
+but they must not become hidden requirements unless that anchor is explicitly optional
+challenge content.
+
+**Anchor tiers are world scars with regional themes.** Surface ruined portals remain the
+baseline. Later tiers may include buried portals in thick grey, drowned portals near oceans,
+mountain portals exposed to storms, fortress-like ruined sites, and overgrown portals inside
+abandoned settlements. The arena theme changes the approach, sightlines, hazards, and hue
+associations; the objective remains guardian resolution followed by cleansing the core.
+Custom structures are allowed after the first anchor only when vanilla ruined-portal
+placement cannot carry the tier's readability.
+
+**Guardian escalation is archetype-plus-modifiers.** V1 uses one portal warden archetype.
+Later anchors add modifier packages before adding bespoke bosses: minion caller, shielded
+until nearby corruption knots are cleansed, mobile tether within a wider arena, pulse
+accelerator, hue-resistant shell, terrain-corrupting bolt, and anti-channel pressure. A new
+guardian creature is justified only when a tier's fiction or silhouette cannot be expressed
+as a modifier on the warden.
+
+**Later siege gets stricter by asking for deeper colour, not more object counting.** The
+anchor ring still reads the colour field. Higher tiers may require more of the ring covered,
+a minimum colour depth, multiple separated ring sectors, or sustained coverage across
+several pulse cycles. The implementation must never count "number of prisms" or "number of
+shrines"; if a shrine, hue, prism, or rainbow matters, it matters because it changed the
+field the guardian feeds from.
+
+**Dormancy becomes less stable only after the first anchor.** The first anchor's dormancy is
+sticky once earned. Later anchors may slowly wake if the siege ring collapses, may require a
+brief cleanse window after dormancy, or may resume pulsing at a weakened rhythm, but they
+must communicate that instability diegetically before the player commits to the cleanse.
+
+**Later shrines remain found landmarks, not crafted colour sources.** Basic bell shrines
+prove whether abandoned villages carry the exploration lane. If they do, later shrine
+content should add special village conditions before bespoke structures: storm bells,
+orchard bells, frozen bells, buried bells, cliff bells, or market-square bells. Player-placed
+bells remain decoration unless a later ritual explicitly converts one, and that ritual
+should be expensive enough that it reads as building a shrine, not moving a discovered one.
+
+**Shrine progression is about routing and hue flavour.** Advanced shrines may reveal a
+nearby anchor, point toward a same-hue landmark, deepen an existing village source, or grant
+a one-time hue-weighted reward. They should not become repeatable pigment faucets, portable
+respawn points, storage, or base infrastructure. Their job is to make wandering valuable and
+to create travel rests that can incidentally support sieges.
+
+**The seven hues are items, reagents, and prism fuel, not seven XP tracks.** Hues are
+physical pigment items with normal stack, drop, storage, trade, and transmutation behavior.
+They are consumed by high-tier focus recipes, top-tier spell casts, focus breakdown, and
+prism feeding. A player does not have a red level or a violet level; the team's colour
+progress is still the world field, and hues are the rare materials that let the team bend
+that field harder.
+
+**Every hue has a primary fantasy and at least two practical sources.** Red comes from heat,
+combat, ruined portals, and lava-adjacent corruption. Orange comes from dry exposed stone,
+badlands-like places, sunsets, and weathered ruins. Yellow comes from daylight, villages,
+flowers, bees, beaches, and bell shrines. Green comes from forests, jungles, lush caves,
+grazing-rich terrain, and living growth. Blue comes from rivers, rain, oceans, snowmelt, and
+cold wet places. Indigo comes from depth, night, ancient structures, dense grey, and
+underground anchors. Violet comes from height, rarity, overcharged magic, late anchors, and
+dangerous skyward places. Each hue must have at least one structure/source route and one
+terrain or mob route so a bad seed cannot block progression.
+
+**Hue acquisition is mostly one-time or bounded.** Hues may appear as structure rewards,
+anchor rewards, shrine side rewards, rare mob drops, corruption-node cleanses, or
+transmutation products from local materials. They should not be farmable from ordinary
+passive loops, furnace loops, villager loops, or automated mob grinders. Repeatable sources
+need low rates, local danger, or world-state costs so high-tier magic stays tied to travel
+and restoration.
+
+**Higher-tier prisms are beacon-pattern multiblocks.** The onboarding prism remains a
+single core. Campaign prisms use a core plus a pyramidal or beacon-like base, with material
+quality setting maximum radius and hue feeding setting colour depth. The multiblock must be
+readable as a built object in a unicorn-scale base or bore hall, and it must not require
+one-block interior access, GUI manipulation, or hand-only placement.
+
+**Prism growth is source math, not ticking.** A campaign prism source stores activation time,
+tier, fed hues, owner or team metadata where needed, and multiblock identity. Radius and
+depth are derived from those fields and elapsed world time. Removing or invalidating the
+multiblock removes or downgrades the source and rebuilds the field. Growth-over-time is
+therefore cheap, restart-safe, and inspectable through the same source debug tools as the
+onboarding prism.
+
+**Hue feeding deepens before it expands.** Feeding a prism first raises local colour depth,
+mana regeneration, death-corruption resistance, and siege usefulness inside its existing
+footprint. Larger material tiers increase the possible radius. This keeps hue feeding from
+being just "more circles" and makes a fortified home meaningfully different from a chain of
+cheap outposts.
+
+**Underground prisms are allowed but pressured.** They work without open sky. At depth,
+their radius or growth may be lower, activation costs may be higher, and indigo-heavy
+feeding may be especially useful, but the rule should be expressed through corruption
+pressure and materials rather than a ban. A deep prism is the intended answer to "can I dig
+home?", not an exploit.
+
+**The crafting-grid focus is the first careful-telekinesis milestone.** The first anchor
+does not hand out a focus; it unlocks a repeatable transmutation recipe. That recipe should
+use a cleansed-anchor component, post-prism materials, and at least one item that proves the
+player has performed world-crafting rather than bypassing it. It must be craftable for every
+player in a LAN group and for late joiners after the shared unlock.
+
+**Crafting-grid use is magical work, not a normal table.** The focus opens or projects a
+3x3 grid only while selected and usable. It costs mana to craft or to maintain the fine
+telekinetic manipulation, with low costs for ordinary recipes and higher costs for heavy,
+precise, or body-contradicting outputs. Vanilla recipes remain craftable unless explicitly
+blocked by the unicorn body contract.
+
+**Hand-built outputs become objects, materials, or spells.** Boats, ladders, beds, rails,
+minecarts, anvils, enchanting tables, shields, bows, crossbows, fishing rods, and similar
+hand-dependent outputs are not silently deleted. They may be craftable as decoration,
+transmutation inputs, prism materials, trade goods, or future ritual components, but unicorn
+players cannot use them as ordinary verbs. Where a vanilla verb matters, the spellbook owns
+the replacement: raft, water-walk, standing rest, focus repair, spark bolt, and so on.
+
+**Full telekinesis unlocks ordinary inventory in stages.** Pull-to-mouth is first. The
+crafting-grid focus proves precise manipulation. After that, a carry-stack focus can move
+one nearby stack into or out of accessible storage, then a storage focus unlocks normal
+container interaction at range. Ordinary inventory becomes a magical buffer only after those
+unlocks; before then, it remains persistence and debugging infrastructure, not hidden hands.
+
+**Storage is a world object interaction, not a backpack fantasy.** Chests, barrels, and
+future unicorn storage can be opened only through telekinesis and only when the player has
+line of sight or a short magical reach. Bulk sorting, shift-clicking, and drag-splitting are
+allowed only after full telekinesis because they imply many simultaneous fine movements.
+Containers in one-block interiors may still be unreachable if the player cannot get a horn
+line or magic reach to them.
+
+**Some hand verbs stay impossible.** Telekinesis can move, arrange, and place objects, but
+it does not make a unicorn a biped at a distance. Rowing boats, climbing ladders, wearing
+elytra, swinging swords, drawing bows, using shields, and sleeping in beds stay unavailable
+unless a later spell reimagines the verb as unicorn magic.
+
+**Death cairns replace despawn anxiety with a recovery quest.** After the cairn milestone,
+player death stores dropped inventory and foci in a cairn entity or block at the death
+location, creates a negative corruption source attenuated by local colour depth, and marks
+the cairn locked until cleansed. Items do not scatter or despawn while inside the cairn.
+The grey cairn should be visible, mapless but findable, and frightening on the frontier.
+
+**Cairn cleansing follows the same channel language.** The player channels at the cairn; the
+channel can be interrupted by damage, movement out of range, focus change, or explicit
+cancel. Cleansing costs mana, may be faster in healed land, and removes or weakens the death
+corruption source before opening the stored items. Deep colour may make the cairn almost
+trivial; dying at home is a stumble, dying in deep grey is a rescue mission.
+
+**Cairn access is generous for LAN but not anonymous PvP.** By default, the dead player can
+open the cleansed cairn, and operators can repair it. Trusted-party access may be enabled
+for LAN recovery, but stealing another player's foci is not a supported progression loop.
+The design optimises for friends recovering each other, not for public-server grave raiding.
+
+**The migration away from focus exceptions happens with cairns.** The protected starter
+transmute focus and extended focus despawn timers are first-playable scaffolding. Once
+cairns exist and have survived restart testing, foci can use the cairn path on death and
+ordinary world-loss rules elsewhere, with only the starter transmute focus retaining narrow
+anti-softlock protection outside death.
+
+**Combat builds are focus builds.** The emergency hoof kick remains free, short-range, and
+modest. Real combat comes from offensive foci that compete with mining and movement for
+mana: spark bolt as the starter projectile, lance beam as sustained single-target pressure,
+ward flare as a defensive interrupt, prism snare as area denial in healed land, and hue-fed
+late spells for high cost. These are examples of roles, not a required final spell list.
+
+**Horn charge is a body attack and should align with the attack-animation PRD.** If the
+player gets a horn charge, it must use the same physical-volume philosophy as unicorn mobs:
+a readable windup, committed movement, honest collision, recovery, and no invisible biped
+sword logic. It costs no mana only if it remains a risky body commitment; a magical boosted
+charge can cost mana as an upgraded focus effect.
+
+**Corrupted mobs escalate presentation first, mechanics second.** The first corrupted mob is
+zombie-like. Later corrupted variants should add one clear rule at a time: leaving temporary
+grey patches, draining mana on hit, resisting non-hue attacks, splitting into splinters,
+shielding near anchors, or fleeing into dark terrain. Avoid a broad bestiary until the shard,
+mana, and anchor loops prove they need more enemies.
+
+**Mana drops are source-qualified.** Hostile kills, corrupted kills, guardian resolution,
+and anchor cleanses can produce mana. Passive animals, farming, breeding, furnace loops,
+mining XP, villager loops, and ordinary automation cannot. Drop rates should be tuned so
+fighting can fund fighting for a skilled player without becoming the best way to fund every
+spell in the pack.
+
+**Co-op rainbow is an intentional two-body ritual.** Two unicorns must face each other from
+a valid range band with line of sight and both channeling. The invitation is the horn blaze,
+not a party UI. When both hold long enough, the arc forms between horns and heals the field
+under its span. The valid range should be wide enough to bridge a road, ravine, or anchor
+ring sector, but narrow enough that positioning is a real act.
+
+**The rainbow footprint is an arc source, not thousands of block edits.** Completion creates
+one temporary or persistent healing source centred under the arc, with radius and shape
+derived from participant positions and channel duration. The renderer and gameplay field
+consume the same source/lattice path as prisms and shrines. This keeps the signature visual
+from becoming a special-case terrain system.
+
+**Rainbow is fast restoration, not free victory.** It can accelerate shrine activation,
+anchor cleansing after guardian resolution, siege recovery, cairn cleansing, and frontier
+healing. It cannot bypass an active guardian, ignore pulse interruption, create permanent
+deep colour without source rules, or replace the need for prisms in long-term bases. The
+solo beam uses the same channel language with slower rate, narrower footprint, and higher
+mana pressure.
+
+**Third and later players amplify, stabilize, or defend.** A third participant should not
+be required for core progression. Later design can let extra unicorns widen the arc,
+stabilize the channel against pulses, feed mana, defend against mobs, or chain multiple arcs
+into a larger restoration, but the baseline pair remains the iconic verb and the solo beam
+remains the fallback.
+
+**Travel spells open terrain without shrinking the body.** Raft creates or summons a
+unicorn-scale floating platform, water-walk lets hooves treat water as temporary footing,
+frost-walk freezes a broader path and creates risks in warm biomes, levitation handles
+short vertical moves, and flight is late, costly, and bounded by mana or colour. None of
+these make one-block doors, ladders, or human interiors valid.
+
+**Bore upgrades separate surface cutting from deep tunnelling.** The basic bore is a
+surface-cut spell. Covered bore, deep bore, wide bore, and prism-lit bore can arrive later,
+with higher mana cost, slower channeling, stricter interruption, and material or hue
+requirements. Bore spells should create unicorn-scale paths and leave lighting, support,
+and return-trip mana as player concerns unless a higher-tier spell explicitly pays for
+those conveniences.
+
+**Navigation remains diegetic until proven insufficient.** V1 intentionally has no minimap
+or territory overlay. Later navigation should add local, world-facing tools first:
+prism-sense pings, anchor-sense pulses, shrine bells that answer at distance, horn glows
+toward known colour sources, crafted landmarks, and debug-only inspection. A player-facing
+map or territory overlay is allowed only if playtesting shows in-world colour and landmarks
+are not enough for long-running LAN coordination.
+
+**If the Nether returns, it is the root wound.** A cleansed ruined portal may eventually
+open to a reinterpreted Nether where corruption is native, colour is costly, and anchors are
+industrial-scale scars. It is not a blaze-rod tax, fast-travel utility, or vanilla fortress
+checklist. No core overworld progression may require Nether-only materials until that
+dimension has its own unicorn-body rules.
+
+**If the End returns, it is not the dragon finale by default.** The End can become a late
+corruption ecology, a place where violet and indigo rules dominate, or the source of the
+grey's oldest geometry. The ender dragon should not quietly become the pack's objective.
+Returning the End requires a separate PRD because it changes the story's endpoint.
+
+**Public packaging is a product surface.** The Modrinth package should ship as a pinned
+`.mrpack` with Fabric API, Kotlin adapter, Sodium, Lithium, the unicorn mod, declared
+protocol/content versions, and a compatibility note that shaderpacks and arbitrary content
+mods are unsupported. The description must state the intentional constraints plainly:
+always a unicorn, horse-sized hitbox, no human form, no ordinary hands, and a world restored
+through colour.
+
+**Save migration is explicit from the first public build.** Every persisted world feature
+that can outlive a version gets a data version: corruption sources, lattice cache version,
+prisms, anchors, shrines, cairns, recipe unlocks, and player attunement state. Public builds
+need migration notes and operator repair commands before Modrinth distribution, even if the
+LAN-only development builds tolerate manual reset.
+
+**Debug command documentation ships with public builds.** Operator commands are not player
+features, but a LAN host needs to know how to inspect sources, repair anchors, rebind
+shrines, recover cairns, validate protocol mismatch, and reset broken progression. Document
+them as administrative recovery tools, not as survival guidance.
 
 ### Still open
 
-The full modpack still has decisions to close. Anything that changes data shape, compatibility,
-content authoring, or player contract should be decided before implementation of that system
-begins. Only pure numbers and feel questions should wait for playtesting.
-
-**Decide before implementation**
-
-- The items in **Future design work** before implementation begins on their corresponding
-  systems.
+The full modpack still has tuning and validation questions to close. Anything that changes
+data shape, compatibility, content authoring, or player contract should be promoted into an
+implementation decision before that system begins. Only pure numbers and feel questions
+should wait for playtesting.
 
 **Tune through playtesting**
 
