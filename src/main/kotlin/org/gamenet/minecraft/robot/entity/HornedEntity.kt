@@ -8,6 +8,7 @@ import net.minecraft.entity.mob.PathAwareEntity
 import net.minecraft.particle.DustParticleEffect
 import net.minecraft.particle.ParticleEffect
 import net.minecraft.particle.ParticleTypes
+import net.minecraft.util.math.Box
 import net.minecraft.util.math.MathHelper
 import net.minecraft.util.math.Vec3d
 import net.minecraft.world.World
@@ -698,6 +699,19 @@ abstract class HornedEntity(
     }
 
     /**
+     * The charge's horn hit box in world space: a cube centred on [hornTip], widened by
+     * [Charge.HORN_BOX_MARGIN] on every face.
+     *
+     * This is **the** box -- `charge-impact` damages against it and the debug overlay draws
+     * it, both by calling this method, so a visible mismatch between the drawn box and where
+     * damage lands is a bug in one place rather than two. All the pivot-and-tilt trig lives
+     * in [hornTip]/[PartPlacement]; this only inflates a point, so there is no second copy
+     * of it. The width satisfies Charge's anti-tunneling invariant -- see
+     * [Charge.HORN_BOX_MARGIN].
+     */
+    fun hornBox(tickDelta: Float): Box = chargeHornBox(hornTip(tickDelta))
+
+    /**
      * A sparkle, every [Horn.minTicks] to `minTicks + jitterTicks` ticks -- and several
      * times faster while a charge winds up, which is half of what makes the windup read
      * as a threat rather than as a stumble. Somewhat faster through a woozy recovery too,
@@ -865,3 +879,16 @@ abstract class HornedEntity(
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.BOOLEAN)
     }
 }
+
+/**
+ * The horn hit box around a given tip: a cube centred on [tip], widened by
+ * [Charge.HORN_BOX_MARGIN] on every face.
+ *
+ * A top-level function on purpose, not a companion member: it reaches only [Box] and the
+ * pure [Charge.HORN_BOX_MARGIN] constant, so a spec can build the box from a synthetic
+ * [Vec3d] without booting a live [HornedEntity] (whose companion registers `DataTracker`
+ * ids). [HornedEntity.hornBox] passes it [HornedEntity.hornTip]; `HornedEntitySpec` calls
+ * it directly. `Box.expand` only grows the box, so the margin can never narrow it.
+ */
+fun chargeHornBox(tip: Vec3d): Box =
+    Box(tip.x, tip.y, tip.z, tip.x, tip.y, tip.z).expand(Charge.HORN_BOX_MARGIN)

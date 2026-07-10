@@ -102,6 +102,47 @@ object Charge {
     const val REACH = 13.5
 
     /**
+     * How far the charge's horn hit box is widened past the horn tip, in blocks, on every
+     * face -- so the box is `2 * HORN_BOX_MARGIN` across. A **forgiveness margin**: a
+     * charge that passes a hair to the side of a target still connects, because a lance
+     * aimed by look-tracking is never pixel-perfect. It only ever **widens** the box; it
+     * never lengthens the run, the windup, or any timing window.
+     *
+     * Small on purpose -- a little over two texture pixels. Large enough to swallow the aim
+     * jitter, small enough that it does not reach a bystander standing clear of the horn
+     * and does not add to [REACH]. `charge-impact` damages against this box and the debug
+     * overlay draws it; both build it from [HornedEntity.hornTip], so there is one box.
+     */
+    const val HORN_BOX_MARGIN = 0.15
+
+    /**
+     * The narrowest target the charge is meant to catch, in blocks: a vanilla endermite or
+     * silverfish, both 0.4 wide -- the thinnest hostile hitboxes in 1.21.1. Read only to
+     * state the anti-tunneling invariant below; nothing consumes it at runtime.
+     */
+    const val NARROWEST_TARGET_WIDTH = 0.4
+
+    /**
+     * **Anti-tunneling invariant.** The horn box is `2 * HORN_BOX_MARGIN` wide, and that
+     * width must never fall below one tick of advance ([SPEED]) minus the narrowest target
+     * it must catch ([NARROWEST_TARGET_WIDTH]). If it did, a thin target could sit entirely
+     * in the gap between the box at tick `t-1` and the box at tick `t` and be tunneled
+     * clean through in a single step.
+     *
+     * The fallback, should the margin ever be cut below this bound, is to stop testing a
+     * single point-in-time box and instead **sweep `hornTip(t-1)` -> `hornTip(t)`**, so no
+     * gap can open between ticks regardless of how thin the box is. Enforced here and in
+     * `ChargeSpec`.
+     */
+    init {
+        require(2.0 * HORN_BOX_MARGIN >= SPEED - NARROWEST_TARGET_WIDTH) {
+            "horn box (${2.0 * HORN_BOX_MARGIN} wide) is narrower than a tick of advance " +
+                "($SPEED) minus the narrowest target ($NARROWEST_TARGET_WIDTH): a target " +
+                "can tunnel through the charge. Widen HORN_BOX_MARGIN or sweep hornTip(t-1)->hornTip(t)."
+        }
+    }
+
+    /**
      * Ticks the gallop takes to blend in over the trot at the start of the run, and out
      * again at its end. Short: the unicorn is already at full speed on the first run
      * tick, so a long blend would draw a trot at 23 blocks a second.
