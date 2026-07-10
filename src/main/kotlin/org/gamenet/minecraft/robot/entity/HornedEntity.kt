@@ -260,17 +260,26 @@ abstract class HornedEntity(
      * buoyancy and ground contact -- reading either before that would answer for
      * last tick.
      *
-     * "Touching water" alone is the wrong test: it is true of a unicorn standing in
-     * a puddle, which should walk. Off the ground as well means it is out of its
-     * depth and floating, which is the only time paddling is the honest pose. The
-     * pair does flicker in two-block water, where a bob brings the hooves down for a
-     * tick; the ramp is long enough to swallow that.
+     * The test itself is [isAfloat], which subclasses sharpen.
      */
     private fun tickSwim() {
         prevSwimTicks = swimTicks
-        val afloat = isTouchingWater && !isOnGround
-        swimTicks = MathHelper.clamp(swimTicks + if (afloat) 1 else -1, 0, SWIM_RAMP_TICKS)
+        swimTicks = MathHelper.clamp(swimTicks + if (isAfloat()) 1 else -1, 0, SWIM_RAMP_TICKS)
     }
+
+    /**
+     * Is this entity out of its depth, so that paddling is the honest pose?
+     *
+     * "Touching water" alone is the wrong test: it is true of a unicorn standing in
+     * a puddle, which should walk. Off the ground narrows it, but does not settle it,
+     * because [SwimGoal] makes the mob jump whenever it touches water at all -- a bob
+     * off the bottom of a one-block pool reads exactly like floating, and the ramp is
+     * long enough to hold the pose right through the bob. Anything taller than the
+     * water it stands in must therefore add a depth test; see [UnicornEntity].
+     *
+     * For a foal, one block *is* out of its depth, so the base test is the whole test.
+     */
+    protected open fun isAfloat(): Boolean = isTouchingWater && !isOnGround
 
     /**
      * How far into the paddle this entity is, 0 to 1, eased at both ends.

@@ -9,6 +9,7 @@ import net.minecraft.entity.attribute.DefaultAttributeContainer
 import net.minecraft.entity.attribute.EntityAttributes
 import net.minecraft.entity.mob.MobEntity
 import net.minecraft.entity.player.PlayerEntity
+import net.minecraft.registry.tag.FluidTags
 import net.minecraft.world.World
 
 class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
@@ -25,6 +26,19 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
         goalSelector.add(3, LookAtEntityGoal(this, PlayerEntity::class.java, 10.0f))
         goalSelector.add(4, LookAroundGoal(this))
     }
+
+    /**
+     * An adult stands taller than one block, so it wades through a puddle rather
+     * than swimming it -- but [SwimGoal] bobs it off the bottom, which defeats the
+     * inherited `!isOnGround` half of the test on its own. Requiring water in the
+     * block *below* the one the hooves are in is a property of the pool and not of
+     * the bob: a one-block pool can never satisfy it, at any point in the jump.
+     *
+     * The adult is drawn a full block down while paddling ([SWIM_SINK]), so getting
+     * this wrong is not subtle -- the hooves punch through the seabed.
+     */
+    override fun isAfloat(): Boolean =
+        super.isAfloat() && world.getFluidState(blockPos.down()).isIn(FluidTags.WATER)
 
     companion object {
         // UnicornModel's head pivot is (0, 3, -8); its horn_tip cuboid centres on
