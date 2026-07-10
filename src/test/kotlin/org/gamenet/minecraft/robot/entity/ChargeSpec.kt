@@ -151,6 +151,53 @@ class ChargeSpec : ShouldSpec({
             Charge.headDrop(Charge.DURATION_TICKS.toFloat()) shouldBe 0.0f
         }
     }
+
+    context("the woozy head shake") {
+        should("run only over the recovery, the same window the skid uses") {
+            Charge.headShake(0.0f) shouldBe 0.0f
+            Charge.headShake((Charge.RECOVERY_BEGINS - 1).toFloat()) shouldBe 0.0f
+            Charge.headShake(Charge.DURATION_TICKS.toFloat()) shouldBe 0.0f
+            Charge.headShake((Charge.DURATION_TICKS + 10).toFloat()) shouldBe 0.0f
+        }
+
+        should("start centred, so the impact does not snap the head aside") {
+            Charge.headShake(Charge.RECOVERY_BEGINS.toFloat()) shouldBe 0.0f
+        }
+
+        should("stay within one unit, since the model scales it into radians") {
+            for (t in Charge.RECOVERY_BEGINS until Charge.DURATION_TICKS) {
+                val v = Charge.headShake(t.toFloat())
+                checkAt(t.toFloat(), v) { v >= -1.0f && v <= 1.0f }
+            }
+        }
+
+        should("shake at least twice, so it reads as shaking something off") {
+            // Count sign changes: each pair of them is one full swing back and forth.
+            var crossings = 0
+            var previous = Charge.headShake(Charge.RECOVERY_BEGINS.toFloat())
+            for (t in Charge.RECOVERY_BEGINS + 1 until Charge.DURATION_TICKS) {
+                val v = Charge.headShake(t.toFloat())
+                if (previous != 0.0f && v != 0.0f && (v > 0.0f) != (previous > 0.0f)) crossings++
+                previous = v
+            }
+            check(crossings >= 4) { "only $crossings sign changes: that is a flinch, not a shake" }
+        }
+
+        should("decay, so each swing is smaller than the one before it") {
+            // Compare the peak of the first half of the recovery against the second's. A
+            // shake that did not die away would read as a gait, not as a daze.
+            val mid = Charge.RECOVERY_BEGINS + Charge.RECOVERY_TICKS / 2
+            var early = 0.0f
+            var late = 0.0f
+            for (t in Charge.RECOVERY_BEGINS until mid) {
+                early = maxOf(early, Math.abs(Charge.headShake(t.toFloat())))
+            }
+            for (t in mid until Charge.DURATION_TICKS) {
+                late = maxOf(late, Math.abs(Charge.headShake(t.toFloat())))
+            }
+            check(late < early) { "the shake did not decay: early $early, late $late" }
+        }
+    }
 })
 
 /** Kotest's failure message names the spec, not the tick that broke it. */

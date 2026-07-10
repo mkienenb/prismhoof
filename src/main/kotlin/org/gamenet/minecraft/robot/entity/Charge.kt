@@ -1,6 +1,8 @@
 package org.gamenet.minecraft.robot.entity
 
+import kotlin.math.exp
 import kotlin.math.min
+import kotlin.math.sin
 
 /** Which leg of the charge a given elapsed tick falls in. */
 enum class ChargePhase { WINDUP, RUN, RECOVERY, DONE }
@@ -78,6 +80,16 @@ object Charge {
     private const val SKID_RELEASE = 6.0f
 
     /**
+     * Radians of head-shake per recovery tick, and how fast the shake dies away.
+     *
+     * Together these give about two and three-quarter shakes across the fifteen recovery
+     * ticks, each smaller than the last. Fewer reads as a single flinch; more reads as a
+     * wet dog.
+     */
+    private const val SHAKE_RATE = 1.15f
+    private const val SHAKE_DECAY = 0.13f
+
+    /**
      * Radians of gallop cycle per tick: about four strides across the 30-tick run.
      *
      * Driven by the charge's own phase and not by `limbDistance`, because during a run
@@ -118,6 +130,28 @@ object Charge {
         val rise = since / SKID_RAMP
         val fall = (RECOVERY_TICKS - since) / SKID_RELEASE
         return smoothstep(min(rise, fall).coerceIn(0.0f, 1.0f))
+    }
+
+    /**
+     * The woozy head shake, -1 to 1, over the recovery of a charge that hit something.
+     *
+     * Shares [skidAmount]'s window exactly, because it *is* the recovery: a charge that
+     * ends against a wall owes the same fifteen ticks of helplessness as one that ran out,
+     * and only the drawing differs. Which of the two is drawn is not decided here --
+     * `Charge` knows the clock and nothing about walls. `HornedEntity.chargeBounced` says
+     * which, and `ChargeAttackGoal` sets it.
+     *
+     * Zero at the recovery's first tick, so the head starts where the run left it and is
+     * not snapped aside; a damped sine gives that for free. The decay is what makes it read
+     * as shaking something *off* rather than as a gait.
+     *
+     * Applied as a head **yaw**, through `HornedEntity.poseTurn`. Never as a roll: `hornTip`
+     * does not model roll, and the sparkles would leave the horn.
+     */
+    fun headShake(elapsed: Float): Float {
+        if (elapsed < RECOVERY_BEGINS || elapsed >= DURATION_TICKS) return 0.0f
+        val since = elapsed - RECOVERY_BEGINS
+        return sin(since * SHAKE_RATE) * exp(-since * SHAKE_DECAY)
     }
 
     /** How hard the near foreleg is pawing the ground, 0 to 1. Windup only. */

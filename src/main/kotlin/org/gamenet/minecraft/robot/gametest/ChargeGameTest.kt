@@ -242,6 +242,89 @@ class ChargeGameTest : FabricGameTest {
                     "the run covered only $covered blocks, not ${Charge.REACH}; it must " +
                         "overshoot its target, and a 9-block target sits well inside that",
                 )
+                context.assertTrue(
+                    !unicorn.chargeBounced,
+                    "a run that hit nothing must not be flagged as an impact: it skids",
+                )
+                context.complete()
+            }
+        }
+    }
+
+    /**
+     * A charge into a wall stops, flags the impact, and still runs the pose to its end.
+     *
+     * The flag is what the recovery is drawn from -- a woozy head shake rather than a skid,
+     * because nothing was slid. What this cannot show is whether the shake reads as one;
+     * only `runClient` does. What it can show is that the *reason* reaches the client, and
+     * that hitting a wall does not shorten the pose or leak the pose state.
+     */
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
+    fun aChargeIntoAWallFlagsTheImpactAndStillEndsCleanly(context: TestContext) {
+        buildRunway(context)
+        val unicorn = context.spawnEntity(RobotMod.UNICORN, BlockPos(2, 3, 2))
+        val target = context.spawnEntity(EntityType.ARMOR_STAND, BlockPos(2, 3, 2))
+
+        // Head-high, well past the 6-block minimum so the charge is legal, and well short
+        // of the 13.5-block reach so the run must hit it rather than outrun it.
+        val origin = context.getAbsolutePos(BlockPos(0, 0, 0))
+        for (x in -4..8) {
+            for (y in 3..5) {
+                context.world.setBlockState(origin.add(x, y, 10), Blocks.STONE.defaultState)
+            }
+        }
+
+        var mark: Vec3d? = null
+        var chargeSeen = false
+        var bouncedDuringRun = false
+        var reachedRecovery = false
+        var asserted = false
+
+        context.runAtTick(2) {
+            target.setPosition(unicorn.x, unicorn.y, unicorn.z + 8.0)
+            unicorn.target = target
+            faceNorthOnGround(unicorn)
+            mark = unicorn.pos
+        }
+
+        for (tick in 3L..190L) {
+            context.runAtTick(tick) {
+                if (asserted) return@runAtTick
+
+                if (unicorn.pose == Pose.CHARGE) {
+                    chargeSeen = true
+                    if (unicorn.chargeBounced) bouncedDuringRun = true
+                    if (unicorn.poseTicks >= Charge.RECOVERY_BEGINS) reachedRecovery = true
+                    return@runAtTick
+                }
+
+                if (!chargeSeen) {
+                    val at = mark ?: return@runAtTick
+                    unicorn.refreshPositionAndAngles(at.x, at.y, at.z, 0.0f, 0.0f)
+                    unicorn.setVelocity(Vec3d.ZERO)
+                    faceNorthOnGround(unicorn)
+                    unicorn.target = target
+                    return@runAtTick
+                }
+
+                asserted = true
+                context.assertTrue(
+                    bouncedDuringRun,
+                    "a charge stopped by a wall must flag the impact, so the recovery is " +
+                        "drawn as a head shake and not as a skid",
+                )
+                context.assertTrue(
+                    reachedRecovery,
+                    "an early end falls into the recovery rather than stopping the pose",
+                )
+                // The wall is 10 blocks out and the run reaches 13.5, so it cannot have
+                // been outrun; and the unicorn must be behind the wall, not ground along it.
+                context.assertTrue(
+                    unicorn.z < origin.z + 10,
+                    "the unicorn ended at z=${unicorn.z}, past the wall at ${origin.z + 10}",
+                )
+                context.assertTrue(!unicorn.isPosing, "the pose is cleared when it ends")
+                context.assertTrue(unicorn.poseTicks == 0, "and the counter zeroed")
                 context.complete()
             }
         }

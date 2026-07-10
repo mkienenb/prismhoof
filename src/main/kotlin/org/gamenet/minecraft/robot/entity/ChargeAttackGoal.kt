@@ -73,6 +73,11 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
     override fun start() {
         finished = false
         runSamples = 0
+        // A charge that runs its length skids. Only a wall says otherwise, and it says so
+        // during the run -- so the default has to be re-established here and not at the end
+        // of the last charge, which may have been torn down by preemption without ever
+        // reaching its own recovery.
+        entity.chargeBounced = false
         entity.pose = Pose.CHARGE
         entity.poseTicks = 0
         // Starts when the pose starts, not when it ends. Most of it is spent running.
@@ -162,17 +167,26 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
         entity.setVelocity(headingX * Charge.SPEED, velocity.y, headingZ * Charge.SPEED)
         entity.velocityDirty = true
 
-        if (runEnds()) {
+        val end = runEnds()
+        if (end != RunEnd.NONE) {
             // Kill the horizontal drive on the spot. Left running against a wall, the
             // per-tick velocity would grind the unicorn along it for the rest of the run.
             entity.setVelocity(0.0, entity.velocity.y, 0.0)
             entity.velocityDirty = true
-            // Not a stop: fall into the recovery and skid out of it, so an early end runs
-            // the same cleanup, earns the same lockout, and looks the same as a full run.
+            // The one thing an early end changes about the recovery: what it looks like.
+            // A charge that hit a wall shakes its head off it; a charge that ran out, or
+            // bogged down, or waded in, skids. The timing, the velocity kill, the lockout
+            // and the cooldown are identical either way.
+            entity.chargeBounced = end == RunEnd.IMPACT
+            // Not a stop: fall into the recovery and out of it, so an early end runs the
+            // same cleanup and earns the same lockout as a full run.
             return Charge.RECOVERY_BEGINS
         }
         return elapsed + 1
     }
+
+    /** How a run stopped before its thirty ticks were up, if it did. */
+    private enum class RunEnd { NONE, IMPACT, WATER, STALL }
 
     /**
      * Something stopped the run short.
@@ -180,11 +194,17 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
      * Shallow water and brush do not qualify -- a unicorn should charge through a stream
      * and through a wheat field. Deep water does, because [HornedEntity.isAfloat] is the
      * same test that puts the animal into a paddle, and a paddling gallop is nonsense.
+     *
+     * Returns *which*, because the recovery is drawn from it. Only [RunEnd.IMPACT] is a
+     * wall: a stall is a fence corner or a mob that would not push, and neither is
+     * something to be dazed by. Note the ordering is load-bearing in one respect only --
+     * [stalled] samples the position and must be called at most once per run tick, so it
+     * comes last and behind the short-circuits, exactly as the boolean chain did.
      */
-    private fun runEnds(): Boolean {
-        if (entity.horizontalCollision) return true
-        if (entity.isAfloat() || entity.isSwimming) return true
-        return stalled()
+    private fun runEnds(): RunEnd {
+        if (entity.horizontalCollision) return RunEnd.IMPACT
+        if (entity.isAfloat() || entity.isSwimming) return RunEnd.WATER
+        return if (stalled()) RunEnd.STALL else RunEnd.NONE
     }
 
     /**

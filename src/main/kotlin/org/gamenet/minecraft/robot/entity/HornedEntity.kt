@@ -225,6 +225,24 @@ abstract class HornedEntity(
         set(value) = dataTracker.set(POSE_TICKS, value)
 
     /**
+     * Did the running charge end by hitting something solid, head-on?
+     *
+     * Decides which of the two recoveries is drawn: a woozy head shake if it did, the skid
+     * if the run merely ran out. Tracked, because the server decides it in
+     * [ChargeAttackGoal] and the client draws it.
+     *
+     * Only frontal collision counts. A stalled run -- a fence corner, a mob that would not
+     * push -- did not hit a wall, and a unicorn that shook its head at a chicken would be
+     * telling the player something false about what stopped it.
+     *
+     * Meaningless outside [Pose.CHARGE], and every reader below already gates on the pose
+     * through `chargeElapsed`. [ChargeAttackGoal.start] clears it.
+     */
+    internal var chargeBounced: Boolean
+        get() = dataTracker.get(CHARGE_BOUNCED)
+        set(value) = dataTracker.set(CHARGE_BOUNCED, value)
+
+    /**
      * True from the first tick of a pose, when [poseTicks] is still zero. Any test of
      * the counter would miss that tick, which is the one the pose is entered on.
      */
@@ -251,6 +269,7 @@ abstract class HornedEntity(
         builder.add(PARTNER_ID, -1)
         builder.add(POSE, Pose.NONE.ordinal)
         builder.add(POSE_TICKS, 0)
+        builder.add(CHARGE_BOUNCED, false)
     }
 
     override fun tick() {
@@ -432,11 +451,29 @@ abstract class HornedEntity(
      * Negative is nose-up: pitch grows downward, as the entity's own does.
      */
     fun poseNod(animationProgress: Float, rear: Float, swim: Float, chargeTicks: Float): Float {
-        val drop = Charge.headDrop(chargeTicks) * CHARGE_HEAD_DROP
+        val drop = Charge.headDrop(chargeTicks) * CHARGE_HEAD_DROP + woozyLift(chargeTicks)
         if (rear <= 0.0f && swim <= 0.0f) return drop
         val nod = MathHelper.cos(animationProgress * NOD_RATE) * NOD_AMPLITUDE
         return rear * (REAR_HEAD_LIFT + nod) + swim * SWIM_HEAD_LIFT + drop
     }
+
+    /**
+     * Radians of head **yaw** owed to the running pose: the woozy shake, and nothing else.
+     *
+     * The sibling of [poseNod], and it exists for the same reason. `setAngles` adds this to
+     * `head.yaw` and [hornTip] adds it to the head's yaw when it reconstructs the tip. Two
+     * copies of a damped sine would drift the instant either was tuned, and the sparkles --
+     * and in the `charge-impact` phase the hit volume -- would leave the horn.
+     *
+     * Zero unless a charge is running and that charge ended against something solid. Only
+     * the recovery's fifteen ticks are non-zero; [Charge.headShake] enforces the window.
+     */
+    fun poseTurn(chargeTicks: Float): Float =
+        if (chargeBounced) Charge.headShake(chargeTicks) * WOOZY_HEAD_SHAKE else 0.0f
+
+    /** The nose coming up out of the wall, on the same envelope the skid would have used. */
+    private fun woozyLift(chargeTicks: Float): Float =
+        if (chargeBounced) Charge.skidAmount(chargeTicks) * WOOZY_HEAD_LIFT else 0.0f
 
     /**
      * Where this entity's horn tip sits in world space.
@@ -465,11 +502,15 @@ abstract class HornedEntity(
         // off the horn.
         val rear = rearAmount(tickDelta)
         val swim = swimAmount(tickDelta)
+        val chargeTicks = chargeElapsed(tickDelta)
+        // The woozy shake is a yaw the head carries on top of its aim, and `setAngles` adds
+        // the identical poseTurn to head.yaw. Leave it out here and the sparkles swing off
+        // the horn for the fifteen ticks it matters most that they do not.
         val headRad = MathHelper.lerpAngleDegrees(tickDelta, prevHeadYaw, headYaw) *
-            MathHelper.RADIANS_PER_DEGREE
+            MathHelper.RADIANS_PER_DEGREE + poseTurn(chargeTicks)
         val pitchRad = MathHelper.lerpAngleDegrees(tickDelta, prevPitch, pitch) *
             MathHelper.RADIANS_PER_DEGREE +
-            poseNod(age + tickDelta, rear, swim, chargeElapsed(tickDelta))
+            poseNod(age + tickDelta, rear, swim, chargeTicks)
         val cosP = MathHelper.cos(pitchRad)
         val sinP = MathHelper.sin(pitchRad)
         val forward = horn.hornForward * cosP + horn.hornUp * sinP
@@ -627,6 +668,18 @@ abstract class HornedEntity(
          */
         private const val CHARGE_HEAD_DROP = 0.9f
 
+        /**
+         * The woozy recovery: how far the head swings to each side as it is shaken, and
+         * how far the nose comes up while that happens.
+         *
+         * Yaw and pitch only. Roll is the natural way to draw a dazed head and it is
+         * forbidden here, because [hornTip] reconstructs the tip from yaw and pitch alone
+         * -- a roll would move the horn somewhere the sparkles, and later the hit volume,
+         * would not follow.
+         */
+        private const val WOOZY_HEAD_SHAKE = 0.42f  // 24 degrees at the first swing
+        private const val WOOZY_HEAD_LIFT = -0.22f  // nose up, out of the wall
+
         /** One mote per this many blocks of arc, per tick. Tuned by eye. */
         private const val BLOCKS_PER_MOTE = 4.0
         private const val MOTE_JITTER = 0.12
@@ -641,5 +694,7 @@ abstract class HornedEntity(
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
         private val POSE_TICKS: TrackedData<Int> =
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
+        private val CHARGE_BOUNCED: TrackedData<Boolean> =
+            DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.BOOLEAN)
     }
 }

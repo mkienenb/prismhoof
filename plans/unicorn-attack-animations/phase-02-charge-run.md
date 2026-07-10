@@ -92,6 +92,52 @@ stop the unicorn freezing in the 4-to-6-block dead band.
 - [ ] The horn sparkles remain attached to the horn through windup, run and skid.
 - [ ] A unicorn that charges into a wall stops rather than grinding along it.
 
+## Final steps: the impact recovery is a head shake, not a skid
+
+Added after the run was watched in `runClient`. A skid is the recovery of a charge that
+*ran out*, and it reads correctly then — braced forelegs, weight back, sliding to a halt.
+A charge that ends by hitting a wall plays the same skid, and it reads wrong: nothing was
+slid, the unicorn simply stopped, and the pose says otherwise.
+
+So the recovery gets a second animation, chosen by **how the run ended**:
+
+- The run ends on frontal collision (`horizontalCollision`) → **woozy**: the unicorn shakes
+  its head off the impact.
+- The run ends any other way — full length, stall, deep water → **skid**, unchanged.
+
+This is animation only. Same 15-tick window, same envelope, same velocity kill, same
+lockout, same cooldown. Nothing about which attacks are legal, when, or for how much
+changes; the physics of an early end were already correct.
+
+- [ ] The run's end reason is recorded, not just the fact of it. `runEnds()` returns which
+      of the three ends fired rather than a bare boolean, and only frontal collision sets
+      the flag. A stall — a fence corner, a mob that would not push — is not an impact.
+- [ ] The flag is tracked data on `HornedEntity`, beside `pose` and `poseTicks`, because the
+      client draws the recovery and the server decides it. It is cleared when a charge
+      starts, never read outside `Pose.CHARGE`.
+- [ ] `Charge.headShake(elapsed)` is a damped oscillation over the recovery window: zero
+      before `RECOVERY_BEGINS`, zero at `RECOVERY_BEGINS` itself (the head starts centred),
+      zero from `DURATION_TICKS` on. Bounded in [-1, 1] and monotonically decaying in
+      amplitude. No Minecraft imports — `Charge` stays a pure clock, unit-tested directly.
+- [ ] **The shake is a head *yaw*, and it goes through `poseNod`'s sibling rather than
+      straight into `setAngles`.** `hornTip` reconstructs the horn from `headYaw` and
+      `pitch`; a yaw the model adds and `hornTip` does not know about detaches the sparkles
+      from the horn, and in `charge-impact` it would put the hit volume somewhere the horn
+      is not. Both call sites read one function.
+- [ ] **No head roll.** `hornTip` does not model roll, and the charge block already zeroes
+      it for that reason. A loll about the muzzle's own axis would move the tip and `hornTip`
+      would not follow.
+- [ ] The body recoils and sags rather than pitching back; the forelegs buckle rather than
+      bracing; the tail drops rather than streaming. Both generators. Neither model
+      hand-edited.
+- [ ] Kotest specs cover `headShake`: its window, its zero at both ends, its bound, and that
+      its amplitude decays.
+- [ ] A gametest charges a unicorn into a wall and confirms the run ends, the flag is set,
+      and the pose still runs its full 65 ticks and clears.
+- [ ] A gametest confirms a run that ends *without* hitting anything leaves the flag clear.
+- [ ] In `runClient`: a unicorn that charges into a wall shakes its head off it, and one
+      that charges past a target still skids. Say in the commit message which was observed.
+
 ## Out of scope for this phase
 
 - Any damage, hit volume, hit set, or knockback (see `charge-impact`).
