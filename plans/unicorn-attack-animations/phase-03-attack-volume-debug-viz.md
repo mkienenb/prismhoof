@@ -1,0 +1,58 @@
+# Phase 3: Attack volume debug viz
+
+> Part of [Unicorn Attack Animations plan](./unicorn-attack-animations.md)
+
+**User stories**: 113, 114
+
+## What to build
+
+One helper that locates a body part in world space, and a wireframe that draws the box
+around it.
+
+`hornTip()` already does this trigonometry: interpolate position, swing the head pivot with
+`bodyYaw`, aim the horn with `headYaw` and pitch plus `poseNod`, rotate the whole thing
+about the hip by `tiltRadians`, then subtract `tiltSink`. Generalize that into a shared
+helper that takes an offset expressed relative to a pivot and returns a world position, and
+re-express `hornTip()` in terms of it. The forehoof and hind-hoof volumes in `stomp` and
+`kick` will use the same helper, so there is exactly one way to find a body part in world
+space.
+
+Then a debug overlay, gated behind the repo's existing development/debug convention, that
+draws the charge's horn box. **It must call the same geometry helper the real damage will
+call.** No duplicated debug-only math — the whole value of the overlay is that a visible
+mismatch is a bug in the attack rather than in the overlay.
+
+Nothing takes damage in this phase. This is the phase where you watch a box travel down the
+horn through a full charge and satisfy yourself that it is where the horn is.
+
+## Acceptance criteria
+
+- [ ] A shared helper locates a body part in world space from a pivot, an offset, the body
+      yaw, the pose's tilt, and the pose's sink, and interpolates by `tickDelta`.
+- [ ] `hornTip()` is re-expressed in terms of that helper and its output is unchanged —
+      the horn sparkles do not move by a pixel.
+- [ ] The charge's horn box is derived from `hornTip()` and inflated by a small named
+      forgiveness margin. The margin widens the box; it does not lengthen any window.
+- [ ] The box's width satisfies the anti-tunneling invariant: never narrower than the
+      charge's per-tick advance (0.45 blocks) minus the narrowest target's width. A source
+      comment states the invariant and says to sweep `hornTip(t-1)` to `hornTip(t)` if the
+      margin is ever lost.
+- [ ] A debug overlay draws the horn box, gated behind the existing debug convention, and
+      introduces no new item, command, or tester UI.
+- [ ] The overlay calls the shared geometry helper. `grep` finds no second copy of the
+      pivot-and-tilt math.
+- [ ] Kotest specs cover volume placement from the shared helper at representative body
+      yaws, pitches and tilt amounts, including a full rear.
+- [ ] A gametest asserts the drawn box and the box the charge will test against are the same
+      box.
+- [ ] In `runClient`: the drawn box sits on the horn tip through windup, through the whole
+      gallop, and through the skid. It does not detach when the head drops.
+
+## Out of scope for this phase
+
+- Damage, hit sets, and knockback (see `charge-impact`).
+- The forehoof and hind-hoof volumes (see `stomp`, `kick`) — only the helper they will use
+  is built here.
+- Any player-facing visualization. This is a developer aid.
+
+## Learnings

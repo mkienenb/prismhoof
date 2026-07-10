@@ -26,7 +26,7 @@ abstract class HornedEntity(
     type: EntityType<out HornedEntity>,
     world: World,
     private val horn: Horn,
-    private val rearSpec: Rear,
+    private val rearGeom: Rear,
     /**
      * How deep the model is drawn while paddling, in blocks. Purely a rendering
      * offset -- see [tiltSink].
@@ -60,7 +60,17 @@ abstract class HornedEntity(
     )
 
     /** The pivot and sink, for the renderer's matrix. */
-    fun rearGeometry(): Rear = rearSpec
+    fun rearGeometry(): Rear = rearGeom
+
+    /**
+     * The peak lean of the running pose, in radians, signed.
+     *
+     * The generated `setAngles` reads this rather than a constant: every joint angle
+     * it writes is measured against the body's lean, and a model that carried its own
+     * copy of the angle would be one edit away from folding its legs for a rear the
+     * body was no longer doing.
+     */
+    fun rearRadians(): Float = pose.rearSpec.radians
 
     /**
      * The total nose-up lean, in radians, from every pose that leans.
@@ -72,7 +82,7 @@ abstract class HornedEntity(
      * `1 - rearAmount`, so this sum is a crossfade and never exceeds the rear.
      */
     fun tiltRadians(tickDelta: Float): Float =
-        rearAmount(tickDelta) * REAR_MAX_RADIANS + swimAmount(tickDelta) * SWIM_MAX_RADIANS
+        rearAmount(tickDelta) * rearRadians() + swimAmount(tickDelta) * SWIM_MAX_RADIANS
 
     /**
      * How far the model drops, in blocks, from every pose that leans.
@@ -92,16 +102,27 @@ abstract class HornedEntity(
      * [hornTip] subtracts the same value, so the sparkles come down with the horn.
      */
     fun tiltSink(tickDelta: Float): Double =
-        rearAmount(tickDelta) * rearSpec.sink + swimAmount(tickDelta) * swimSink
+        rearAmount(tickDelta) * rearSink() + swimAmount(tickDelta) * swimSink
 
     /**
-     * [Rear.sink] in model pixels, for the generated `setAngles`.
+     * How far the hip drops at the running pose's peak, in blocks.
+     *
+     * Two factors, and they mean different things. [Rear.sink] is this entity's
+     * anatomy -- how far an adult's hocks fold, or a foal's. [RearSpec.sink] is how
+     * much of that fold the pose asks for. A steeper pose scales the same anatomy
+     * rather than naming a distance of its own, which is what keeps an adult and a
+     * foal from sinking by the same number of blocks.
+     */
+    private fun rearSink(): Double = rearGeom.sink * pose.rearSpec.sink
+
+    /**
+     * [rearSink] in model pixels, for the generated `setAngles`.
      *
      * The model works in pixels and the entity in blocks, and the hock angle is
      * derived from the sink -- so it has to cross the unit boundary somewhere.
      * Here, once, rather than as a second constant that can drift.
      */
-    fun rearSinkPixels(): Float = (rearSpec.sink * 16.0).toFloat()
+    fun rearSinkPixels(): Float = (rearSink() * 16.0).toFloat()
 
     /**
      * Where a horn tip sits, and how it sparkles.
@@ -138,8 +159,10 @@ abstract class HornedEntity(
      * both can run this counter from the same inputs and reach the same number;
      * sending it would be a packet per tick per unicorn to say what the client
      * already knows. [prevSwimTicks] is here because unlike [poseTicks] this counter
-     * runs in both directions, so a renderer cannot recover the previous value by
-     * subtracting `tickDelta` from the current one.
+     * runs in both directions: it banks a tick afloat and spends one ashore, so its
+     * previous value is not a fixed step away from its current one and a renderer
+     * cannot recover it. [poseTicks] only ever counts up, one per tick, so
+     * `poseTicks + tickDelta` is the whole interpolation.
      */
     private var swimTicks = 0
     private var prevSwimTicks = 0
@@ -150,20 +173,45 @@ abstract class HornedEntity(
     /**
      * The partner's entity id while a rainbow is running, or -1.
      *
-     * Both of these are tracked rather than plain fields because the client needs
-     * each one: the partner to find the arc's far anchor, and the countdown to fade
-     * the arc in and out. The server owns them; nothing writes them client-side.
+     * All three are tracked rather than plain fields because the client needs each
+     * one: the partner to find the arc's far anchor, the pose to know which lean to
+     * draw, and the counter to say how far through that lean the body is. The server
+     * owns them; nothing writes them client-side.
      */
     internal var partnerId: Int
         get() = dataTracker.get(PARTNER_ID)
         set(value) = dataTracker.set(PARTNER_ID, value)
 
-    /** Ticks left in the pose, counting down from RainbowPairing.DURATION_TICKS. */
+    /** What the whole body is doing. Travels as an ordinal; see [Pose]. */
+    internal var pose: Pose
+        get() = Pose.fromOrdinal(dataTracker.get(POSE))
+        set(value) = dataTracker.set(POSE, value.ordinal)
+
+    /**
+     * Ticks elapsed since the running pose began, counting **up** from zero.
+     *
+     * Up rather than down because each pose owns its own duration, so a countdown
+     * would have to be seeded from whichever pose is starting and every reader would
+     * then have to know that duration anyway to say how far along it was.
+     */
     internal var poseTicks: Int
         get() = dataTracker.get(POSE_TICKS)
         set(value) = dataTracker.set(POSE_TICKS, value)
 
-    val isPosing: Boolean get() = poseTicks > 0
+    /**
+     * True from the first tick of a pose, when [poseTicks] is still zero. Any test of
+     * the counter would miss that tick, which is the one the pose is entered on.
+     */
+    val isPosing: Boolean get() = pose != Pose.NONE
+
+    /**
+     * Specifically a rainbow, and not merely posing.
+     *
+     * The rainbow's own machinery -- the arc, the motes, the pairing's tick and
+     * teardown -- must ask this. [isPosing] answers yes for a charge as well, and a
+     * charging unicorn has no partner to anchor an arc to.
+     */
+    val isRainbow: Boolean get() = pose == Pose.RAINBOW
 
     /** The other end of the arc, on whichever side is asking. Null once it unloads. */
     fun partner(): HornedEntity? {
@@ -175,6 +223,7 @@ abstract class HornedEntity(
     override fun initDataTracker(builder: DataTracker.Builder) {
         super.initDataTracker(builder)
         builder.add(PARTNER_ID, -1)
+        builder.add(POSE, Pose.NONE.ordinal)
         builder.add(POSE_TICKS, 0)
     }
 
@@ -209,7 +258,7 @@ abstract class HornedEntity(
      * the only dial; the tail past the ribbon follows for free.
      */
     private fun spawnRainbowMotes() {
-        if (!isPosing) return
+        if (!isRainbow) return
         val partner = partner() ?: return
         if (id > partner.id) return
 
@@ -241,17 +290,7 @@ abstract class HornedEntity(
      * the front legs, and by [hornTip] to carry the horn along with them. Those three
      * must agree or the arc will anchor somewhere the horn is not.
      */
-    fun rearAmount(tickDelta: Float): Float {
-        val remaining = poseTicks - tickDelta
-        if (remaining <= 0.0f) return 0.0f
-        val elapsed = RainbowPairing.DURATION_TICKS - remaining
-        val ramp = MathHelper.clamp(
-            minOf(elapsed, remaining) / REAR_RAMP_TICKS, 0.0f, 1.0f,
-        )
-        // Smoothstep: rearing up and settling back down both want to start and end
-        // at zero velocity, or the unicorn snaps into the pose.
-        return ramp * ramp * (3.0f - 2.0f * ramp)
-    }
+    fun rearAmount(tickDelta: Float): Float = pose.rearSpec.amount(poseTicks + tickDelta)
 
     /**
      * Bank a tick of the swim ramp, or spend one.
@@ -303,22 +342,11 @@ abstract class HornedEntity(
      * it finishes going.
      *
      * The sibling of [rearAmount], and deliberately not derived from it. `rearAmount`
-     * takes `minOf(elapsed, remaining)`, so it reads the same value twice -- once
-     * climbing, once settling -- and cannot tell rise from fall. Anything that must
-     * happen only at the end has to read [poseTicks] directly, as this does.
-     *
-     * Over the closing [REAR_RAMP_TICKS] this is exactly `1 - rearAmount`, so the
-     * motes come up at the rate the ribbon goes down and the arc hands off to them
-     * rather than the two crossing. Written out rather than expressed as that
-     * subtraction, because the identity holds only on the descending half.
+     * reads the same value twice -- once climbing, once settling -- and cannot tell
+     * rise from fall. Anything that must happen only at the end measures itself
+     * against the running pose's duration, as [RearSpec.fade] does.
      */
-    fun fadeAmount(tickDelta: Float): Float {
-        val remaining = poseTicks - tickDelta
-        if (remaining <= 0.0f) return 1.0f
-        if (remaining >= REAR_RAMP_TICKS) return 0.0f
-        val ramp = remaining / REAR_RAMP_TICKS
-        return 1.0f - ramp * ramp * (3.0f - 2.0f * ramp)
-    }
+    fun fadeAmount(tickDelta: Float): Float = pose.rearSpec.fade(poseTicks + tickDelta)
 
     /**
      * Extra head pitch while leaning: nose lifted, and -- rearing only -- a slow nod.
@@ -395,9 +423,9 @@ abstract class HornedEntity(
         // The hip sits above and behind the entity's centre. Behind is -forward, and
         // forward is (-sin yaw, 0, cos yaw).
         val pivot = Vec3d(
-            px + MathHelper.sin(bodyRad) * rearSpec.pivotBack,
-            py + rearSpec.pivotUp,
-            pz - MathHelper.cos(bodyRad) * rearSpec.pivotBack,
+            px + MathHelper.sin(bodyRad) * rearGeom.pivotBack,
+            py + rearGeom.pivotUp,
+            pz - MathHelper.cos(bodyRad) * rearGeom.pivotBack,
         )
         val swung = rearRotate(tip, pivot, bodyRad, tilt)
         return swung.subtract(0.0, tiltSink(tickDelta), 0.0)
@@ -477,18 +505,6 @@ abstract class HornedEntity(
 
     companion object {
         /**
-         * How far back a rearing unicorn leans, and how long it takes to get there.
-         *
-         * Both generated models read [REAR_MAX_RADIANS] straight off this companion
-         * rather than carrying their own copy: `setAngles` poses every joint against
-         * the body's lean, and an earlier version that duplicated the angle as a
-         * `const val` in each model was one edit away from legs folding for a rear
-         * the body was no longer doing.
-         */
-        const val REAR_MAX_RADIANS = 0.6981317f  // 40 degrees
-        const val REAR_RAMP_TICKS = 20.0f
-
-        /**
          * The paddle. Shallower than the rear, and its own constant because the two
          * are tuned against different things: the rear against how a horse looks
          * standing on its hind legs, the paddle against how the waterline crosses
@@ -500,7 +516,7 @@ abstract class HornedEntity(
          * sink is a unicorn rearing on the surface of the sea, which is what the
          * first attempt drew.
          *
-         * The ramp is far shorter than [REAR_RAMP_TICKS]. A rear is a decision and
+         * The ramp is far shorter than any pose's. A rear is a decision and
          * should look like one; entering water is not, and a second of easing into
          * the pose would leave the unicorn walking on the seabed halfway across a
          * river. It also has to be long enough to absorb the tick or two of ground
@@ -530,6 +546,8 @@ abstract class HornedEntity(
         // walks the class hierarchy, so one registration serves every horned mob and
         // a mixed adult/foal pair reads the same ids on both ends.
         private val PARTNER_ID: TrackedData<Int> =
+            DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
+        private val POSE: TrackedData<Int> =
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
         private val POSE_TICKS: TrackedData<Int> =
             DataTracker.registerData(HornedEntity::class.java, TrackedDataHandlerRegistry.INTEGER)

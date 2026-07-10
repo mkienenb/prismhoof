@@ -103,7 +103,11 @@ class BabyUnicornModel<T : HornedEntity>(private val root: ModelPart) :
         val swim = entity.swimAmount(1.0f)
         if (rear > 0.0f || swim > 0.0f) {
             val pose = rear + swim
-            val theta = rear * HornedEntity.REAR_MAX_RADIANS +
+            // The lean is the running pose's, read off the entity rather than named
+            // here: a rear, a stomp and a kick each swing the body by a different
+            // signed angle, and every joint below is measured against whichever one
+            // the body is actually doing.
+            val theta = rear * entity.rearRadians() +
                 swim * HornedEntity.SWIM_MAX_RADIANS
 
             val pawL = MathHelper.cos(animationProgress * PAW_RATE)
@@ -113,7 +117,8 @@ class BabyUnicornModel<T : HornedEntity>(private val root: ModelPart) :
 
             // Rearing: hocks break so the hoof stays planted under the sinking hip, and
             // `delta` carries the rear factor already, inside the sink it is an arccos
-            // of. Swimming: nothing to plant on, so the same joints trail and kick.
+            // of. The sink is the running pose's, not the rainbow's. Swimming: nothing
+            // to plant on, so the same joints trail and kick.
             val sink = entity.rearSinkPixels() * rear
             val delta = acos((1.0f - sink / LEG_PX).coerceIn(-1.0f, 1.0f))
             legBackLeft.pitch = theta + delta + swim * (HIND_TRAIL + kickL * STROKE_SWING)
@@ -157,8 +162,9 @@ class BabyUnicornModel<T : HornedEntity>(private val root: ModelPart) :
         const val TAIL_Y = 10.0f  // the dock; tail.rp.y
         const val TAIL_LIFT = 0.35f  // flagged high, as foals carry it
 
-        // The rear. The lean itself is HornedEntity.REAR_MAX_RADIANS -- read from
-        // there, not copied, because every angle below is measured against it.
+        // The rear. The lean itself belongs to the running pose and is read through
+        // entity.rearRadians(), not copied, because every angle below is measured
+        // against it.
         const val LEG_PX = 10.0f  // hip pivot to the ground, over two segments
         const val FORE_LEAN = 0.30f  // forearm, ahead of world vertical
         const val FORE_FOLD = 2.00f  // knee; tighter than the adult's 1.75

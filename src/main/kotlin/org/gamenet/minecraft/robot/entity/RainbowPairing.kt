@@ -4,7 +4,7 @@ import net.minecraft.util.math.MathHelper
 
 /**
  * Finds pairs of horned entities that should throw a rainbow between their horns,
- * and runs the countdown once they do. Server-side; the result reaches clients
+ * and runs the pose counter once they do. Server-side; the result reaches clients
  * through [HornedEntity]'s tracked data.
  *
  * Every trigger constant lives here so the effect can be forced while it is being
@@ -46,10 +46,13 @@ object RainbowPairing {
     const val ACTIVATION_CHANCE = 0.1f
 
     fun serverTick(entity: HornedEntity) {
-        if (entity.isPosing) {
+        if (entity.isRainbow) {
             tickPose(entity)
             return
         }
+        // Some other pose owns the body. It runs its own counter and its own teardown;
+        // scanning for a partner underneath it would start a rainbow mid-charge.
+        if (entity.isPosing) return
         if (entity.pairCooldown > 0) {
             entity.pairCooldown--
             return
@@ -62,27 +65,50 @@ object RainbowPairing {
     }
 
     private fun tickPose(entity: HornedEntity) {
-        // Both ends count down independently. If the partner unloaded, died, or was
-        // never pointing back at us, drop the pose rather than stand frozen forever
-        // aiming at nothing.
+        // Both ends count independently. If the partner unloaded, died, or was never
+        // pointing back at us, drop the pose rather than stand frozen forever aiming
+        // at nothing. That is a completion, not an interruption: the pair is spent
+        // either way, and letting it re-pair instantly would strobe.
         val partner = entity.partner()
         if (partner == null || !partner.isAlive || partner.partnerId != entity.id) {
-            end(entity)
+            complete(entity)
             return
         }
-        entity.poseTicks -= 1
-        if (entity.poseTicks <= 0) end(entity)
+        entity.poseTicks += 1
+        if (entity.poseTicks >= Pose.RAINBOW.rearSpec.durationTicks) complete(entity)
     }
 
-    private fun end(entity: HornedEntity) {
+    /** The rainbow ran its course. Both ends earn the cooldown separately, as each ends. */
+    private fun complete(entity: HornedEntity) {
+        clear(entity)
+        entity.pairCooldown = COOLDOWN_TICKS
+    }
+
+    /**
+     * Cut a rainbow short -- something more urgent than standing about has come up.
+     *
+     * No cooldown: the pose was taken away rather than spent, and a unicorn that was
+     * interrupted the moment it reared should not be barred from rearing for half a
+     * minute. The partner is left alone deliberately. It notices next tick that we are
+     * no longer pointing back at it and tears itself down through [tickPose], which is
+     * the same path a partner that unloaded takes, and it does earn the cooldown --
+     * its rainbow really did end on its own.
+     */
+    fun interrupt(entity: HornedEntity) {
+        if (!entity.isRainbow) return
+        clear(entity)
+    }
+
+    private fun clear(entity: HornedEntity) {
+        entity.pose = Pose.NONE
         entity.poseTicks = 0
         entity.partnerId = -1
-        entity.pairCooldown = COOLDOWN_TICKS
     }
 
     private fun activate(a: HornedEntity, b: HornedEntity) {
         for (entity in listOf(a, b)) {
-            entity.poseTicks = DURATION_TICKS
+            entity.pose = Pose.RAINBOW
+            entity.poseTicks = 0
         }
         // Set the ids last, and only once both are already posing: tickPose treats a
         // partner that is not pointing back as a broken pair and tears it down.

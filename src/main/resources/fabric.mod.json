@@ -19,6 +19,9 @@
         "adapter": "kotlin",
         "value": "org.gamenet.minecraft.robot.client.RobotModClient"
       }
+    ],
+    "fabric-gametest": [
+      "org.gamenet.minecraft.robot.gametest.PoseGameTest"
     ]
   },
   "depends": {

@@ -86,7 +86,7 @@ object RainbowRibbonRenderer {
         val tickDelta = ctx.tickCounter().getTickDelta(false)
 
         for (entity in world.entities) {
-            if (entity !is HornedEntity || !entity.isPosing) continue
+            if (entity !is HornedEntity || !entity.isRainbow) continue
 
             val partner = entity.partner() ?: continue
             // Both ends of the pair know about it and both would draw. One ribbon,

@@ -103,7 +103,11 @@ class UnicornModel<T : HornedEntity>(private val root: ModelPart) :
         val swim = entity.swimAmount(1.0f)
         if (rear > 0.0f || swim > 0.0f) {
             val pose = rear + swim
-            val theta = rear * HornedEntity.REAR_MAX_RADIANS +
+            // The lean is the running pose's, read off the entity rather than named
+            // here: a rear, a stomp and a kick each swing the body by a different
+            // signed angle, and every joint below is measured against whichever one
+            // the body is actually doing.
+            val theta = rear * entity.rearRadians() +
                 swim * HornedEntity.SWIM_MAX_RADIANS
 
             // One clock drives all four legs. The forelegs sit a third of a cycle apart
@@ -126,6 +130,10 @@ class UnicornModel<T : HornedEntity>(private val root: ModelPart) :
             //
             // A swimming unicorn has nothing to plant on. The same two joints trail the
             // leg behind the vertical and draw the hoof up under the belly instead.
+            //
+            // rearSinkPixels() is the running pose's sink, not the rainbow's: a pose
+            // that leans further drops the hip further, and the hock has to fold to
+            // match or the planted hoof leaves the ground.
             val sink = entity.rearSinkPixels() * rear
             val delta = acos((1.0f - sink / LEG_PX).coerceIn(-1.0f, 1.0f))
             legBackLeft.pitch = theta + delta + swim * (HIND_TRAIL + kickL * STROKE_SWING)
@@ -181,8 +189,9 @@ class UnicornModel<T : HornedEntity>(private val root: ModelPart) :
         const val TAIL_Y = 3.0f  // the dock; tail.rp.y
         const val TAIL_LIFT = 0.15f  // carried a little away from the croup
 
-        // The rear. The lean itself is HornedEntity.REAR_MAX_RADIANS -- read from
-        // there, not copied, because every angle below is measured against it.
+        // The rear. The lean itself belongs to the running pose and is read through
+        // entity.rearRadians(), not copied, because every angle below is measured
+        // against it.
         const val LEG_PX = 14.0f  // hip pivot to the ground, over two segments
         const val FORE_LEAN = 0.35f  // forearm, ahead of world vertical
         const val FORE_FOLD = 1.75f  // knee, folding the hoof up and back

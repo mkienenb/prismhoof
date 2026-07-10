@@ -22,7 +22,7 @@ class RainbowPoseGoal(private val entity: HornedEntity) : Goal() {
         controls = EnumSet.of(Control.MOVE, Control.LOOK, Control.JUMP)
     }
 
-    override fun canStart(): Boolean = entity.isPosing && entity.partner() != null
+    override fun canStart(): Boolean = entity.isRainbow && entity.partner() != null
 
     override fun shouldContinue(): Boolean = canStart()
 
