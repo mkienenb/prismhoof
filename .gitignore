@@ -4,6 +4,7 @@ tmp/
 .gradle/
 build/
 run/
+logs/
 *.hprof
 
 # Python
