@@ -66,36 +66,36 @@ to the bottom of it. That is intended and is not a bug.
 
 ## Acceptance criteria
 
-- [ ] The charge tests its horn box against nearby entities on every tick of the run.
-- [ ] A per-charge hit set is keyed by entity. Each entity is hit at most once per charge.
+- [x] The charge tests its horn box against nearby entities on every tick of the run.
+- [x] A per-charge hit set is keyed by entity. Each entity is hit at most once per charge.
       The set clears when the pose ends.
-- [ ] A shared attack-exemption predicate exists and is called by the charge. It currently
+- [x] A shared attack-exemption predicate exists and is called by the charge. It currently
       exempts horned entities and nothing else.
-- [ ] A player standing in the path of a unicorn charging a skeleton is hit.
-- [ ] Entity hits do not stop or slow the charge.
-- [ ] Damage is attributed to the attacking unicorn for collateral hits as well as targeted
+- [x] A player standing in the path of a unicorn charging a skeleton is hit.
+- [x] Entity hits do not stop or slow the charge.
+- [x] Damage is attributed to the attacking unicorn for collateral hits as well as targeted
       ones. Adult charge horn damage is 6.
-- [ ] Collateral damage creates no anger, no territorial targeting, and no special awareness.
-- [ ] The launch calls `setVelocity` and sets `velocityModified`. It does not call
+- [x] Collateral damage creates no anger, no territorial targeting, and no special awareness.
+- [x] The launch calls `setVelocity` and sets `velocityModified`. It does not call
       `takeKnockback` and does not call `addVelocity`.
-- [ ] The impulse is aimed along the snapshotted charge heading, not away from the unicorn.
-- [ ] The impulse's vertical component exceeds its horizontal component.
-- [ ] The impulse scales with the unicorn's actual velocity at impact. Both components are
+- [x] The impulse is aimed along the snapshotted charge heading, not away from the unicorn.
+- [x] The impulse's vertical component exceeds its horizontal component.
+- [x] The impulse scales with the unicorn's actual velocity at impact. Both components are
       clamped after that scaling, never before.
-- [ ] Horizontal clamp is 0.85. **The vertical clamp is whatever was measured**, chosen well
+- [x] Horizontal clamp is 0.85. **The vertical clamp is whatever was measured**, chosen well
       away from a `ceil` boundary, with a source comment recording the observed apex and the
       observed fall damage.
-- [ ] Knockback resistance is applied by hand and an armored player is moved less.
-- [ ] If a shield or invulnerability frame fully cancels the hit, no impulse applies. If the
+- [x] Knockback resistance is applied by hand and an armored player is moved less.
+- [x] If a shield or invulnerability frame fully cancels the hit, no impulse applies. If the
       hit lands but damage is reduced, the impulse still applies.
-- [ ] There is no fall-damage term anywhere in the source. `grep` finds no `min` call
+- [x] There is no fall-damage term anywhere in the source. `grep` finds no `min` call
       capping it.
-- [ ] Kotest specs cover: hit-set behavior across a full run; the exemption predicate;
+- [x] Kotest specs cover: hit-set behavior across a full run; the exemption predicate;
       clamps applied post-scaling; that a half-speed impact produces a markedly smaller
       impulse than a full-speed one.
-- [ ] A gametest launches an entity at the full-gallop impulse, reads the **actual** fall
+- [x] A gametest launches an entity at the full-gallop impulse, reads the **actual** fall
       damage, and asserts the observed value. The disputed block is deleted from the PRD.
-- [ ] A gametest asserts `velocityModified` is set on a launched player.
+- [x] A gametest asserts `velocityModified` is set on a launched player.
 - [ ] In `runClient`: a unicorn skewers a line of zombies, hitting each once. A player caught
       at full gallop is thrown downrange and up, lands about eight blocks away, and takes
       the observed fall damage. A player clipped early is shoved a few blocks and stands up
@@ -111,3 +111,17 @@ to the bottom of it. That is intended and is not a bug.
   it arrives in `undead-hostility-and-anger`.
 
 ## Learnings
+
+- **Fall damage keys off `fallDistance`, not the apex.** The disputed clamp resolved to
+  `VERTICAL_CLAMP = 1.15` empirically, in a gametest that launches a victim with the shipped
+  impulse and reads the actual fall damage. The move-first tick order the PRD feared is real -- the
+  observed apex is 7.59 -- but the feared two-and-a-half hearts came from reading
+  `ceil(apex - 3)`. Minecraft deals `ceil(fallDistance - 3)`, and `fallDistance` is the drop
+  to where the victim lands, a tick-quantised step short of the apex: 6.85 here. `ceil(6.85 - 3)`
+  is four points, two hearts, 0.15 of a block clear of the fallDistance-7.0 seam. Deterministic:
+  eight launches from eight positions gave one figure. The value was observed, not simulated.
+- **A gametest only runs once it is listed in the `fabric-gametest` entrypoint.**
+  `ChargeImpactGameTest` was authored in slice 2 but not registered in `fabric.mod.json`, so
+  its tests silently did not run until slice 3 added it. A green `runGametest` proves nothing
+  about tests the loader never discovered -- check the reported test count against what was
+  written.
