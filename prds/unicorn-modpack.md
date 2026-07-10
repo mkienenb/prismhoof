@@ -609,12 +609,13 @@ recontextualised as decoration, materials, transmutation inputs, or prism sinks.
 is thus a progression gate — which almost no pack does, because almost no pack has a reason
 to.
 
-**In v1, the crafting-grid spell unlocks from the first meaningful colour restoration.**
-After the player validates the onboarding-prism loop, a short transmutation chain using
-materials from healed land produces the crafting-grid focus. This makes the first restored
-place functionally important and keeps vanilla crafting behind the pack's core
-restore-colour verb rather than behind arbitrary material collection. The exact chain is
-tunable, but it must not require anchor combat.
+**In v1, the crafting-grid spell unlocks from the first anchor cleanse.** After the player
+validates the onboarding-prism loop and resolves the first ruined-portal anchor by combat or
+siege, a deterministic transmutation chain produces the crafting-grid focus. This makes the
+first campaign restoration functionally important and keeps vanilla crafting behind the
+pack's core restore-colour verb rather than behind arbitrary material collection. The exact
+chain is tunable, but it must not require killing the guardian because siege is an equal
+route.
 
 **Roughly a dozen spells in v1, unorganised.** Break, bore, place, transmute, telekinesis,
 crafting-grid, heal-beam, rainbow, two attack spells, water-walk, jump. Schools are deferred
@@ -844,6 +845,200 @@ only after an anchor fight has been played.
 The siege route makes the builder, explorer, and collector lanes into siege weapons against
 the fighter's objective. The five lanes are not five parallel progressions — they are five
 ways to apply pressure to the same thing.
+
+**The first post-prism anchor is a surface ruined portal with a small clearing arena.** It
+uses one guardian, no minions, and a deliberately slow pulse rhythm. The site should be
+close enough to reach after the onboarding prism, but far enough that extending colour
+toward it matters. This first anchor teaches the whole loop plainly: fight the guardian or
+starve it, wait out the anchor pulse, then cleanse the ruined portal. Later anchors can
+escalate through underground arenas, minions, faster pulses, deeper corruption, bespoke
+structures, and special resistances.
+
+**Siege progress is measured by colour coverage in a visible anchor ring.** The first
+anchor exposes a readable siege radius around the ruined portal. Prisms, shrines, hues, and
+other healing sources contribute by healing land inside that ring; siege does not count the
+number of placed objects. If enough of the ring is healed and remains healed for long
+enough, the guardian's starvation meter rises until it becomes dormant. This keeps the rule
+fictional and visual: the guardian feeds on grey, so healed land starves it. The
+implementation should read from the colour-field/source model rather than maintaining a
+separate object-count system.
+
+**First-anchor dormancy is sticky once earned.** Before starvation completes, siege progress
+can stall or slowly decay if the ring falls back into grey. Once the starvation meter fills,
+the guardian stays dormant until the player cleanses the anchor, even if nearby colour
+sources are later removed or disrupted. Later anchor tiers may introduce unstable dormancy,
+but the first anchor treats a completed siege as a real win.
+
+**First-anchor cleansing is one uninterrupted channel through the pulse rhythm.** After the
+guardian is killed or made dormant, the player targets the ruined portal's anchor core and
+channels a cleanse. The anchor continues to emit a visible and audible corruption pulse on a
+slow fixed rhythm; if the pulse lands during the channel, the attempt is cancelled without
+spending the full cleanse cost. The first anchor requires one clean uninterrupted channel,
+so the player succeeds by starting just after a pulse or by using co-op rainbow as the
+faster finisher. Later anchors may retain partial progress, add safe positions, or vary
+pulse rhythms, but the first anchor keeps the rule legible.
+
+**The first guardian is a leash-bound portal warden.** It stays near the ruined portal
+rather than chasing the player across the world. Its first combat pattern teaches spacing,
+line of sight, and interruption: slow corruption bolts, clear attack tells, and occasional
+short-lived corruption patches in the clearing. A hit interrupts channeling and pressures
+mana, but the fight does not require swords, melee weapon logic, or a hand-based combat
+loop. The player beats it with early offensive horn magic and positioning around the arena
+edge. The tether also supports the siege fiction: the guardian is bound to the anchor it
+feeds from.
+
+**Spark bolt is the first required offensive focus.** Before the first anchor, the player
+unlocks a simple low-damage, mid-range horn projectile with visible travel time, a clear
+mana cost, and readable impact feedback. It damages corrupted mobs and the portal warden,
+but it is not a mining tool, not a block breaker, and not the whole ranged combat upgrade
+path. Break, place, and transmute foci should not become accidental weapons; spark bolt
+exists to make the first combat route playable while leaving later combat foci room to
+define richer builds.
+
+**Spark bolt unlocks from a post-prism transmutation recipe.** After the onboarding prism
+is active, minor corrupted mobs become the first combat resource. The player transmutes a
+basic focus ingredient, ordinary early materials, and one small corruption shard or
+equivalent drop into the spark bolt focus. Combat players get shards faster from minor
+corrupted mobs. Peaceful players can gather the same shard more slowly from non-combat
+corruption crusts or grey splinters near corrupted patches, ruined portal outskirts, or
+cave mouths. This makes the first anchor not be the player's first combat interaction,
+keeps strict no-kill siege viable, and avoids shrines, hues, rare structures, Nether
+materials, or End materials as prerequisites.
+
+**One simple minor corrupted mob exists before the first anchor.** It spawns outside the
+first anchor arena in grey territory or near corruption crusts after the onboarding prism is
+active. Its job is narrow: provide the faster combat source of the small corruption shard
+and give players a safer target for spark bolt practice before the portal warden. It should
+not harass the onboarding base aggressively, and it does not appear as a minion in the first
+guardian fight.
+
+**The first minor corrupted mob starts from an altered vanilla baseline.** The first
+implementation should use familiar movement and AI with corruption-specific presentation:
+grey desaturation, coloured cracks or leaks, shard drops, particles, sounds, and at most one
+simple behavior tweak. It must not read as a bare reskin or placeholder, but fully bespoke
+corrupted creatures can wait until spark bolt, spawning, drops, and first-anchor combat are
+proven.
+
+**The first minor corrupted mob uses a zombie-like baseline.** It should be a predictable
+ground threat that teaches spark bolt timing without introducing skeleton-style ranged duels
+or spider-style climbing and low-profile hit issues. Movement can be slower than a vanilla
+zombie if needed, and spark bolt may briefly stagger it to make the first combat resource
+loop readable for a horse-sized player.
+
+**The first anchor cleanse unlocks the crafting-grid focus.** Cleansing the first ruined
+portal heals a meaningful region around it and unlocks the next body-verb milestone: fine
+telekinesis expressed as a 3x3 crafting-grid focus. The reward is not raw vanilla loot as
+the headline. The headline is that the map changes and the unicorn can now perform a kind
+of careful magical manipulation that was impossible at spawn. A small fixed mana or
+hue-adjacent material payout is acceptable, but combat and siege routes must grant the same
+progression outcome.
+
+**The crafting-grid focus is unlocked as a recipe, not directly granted.** The first anchor
+cleanse reveals or enables a deterministic transmutation recipe for the crafting-grid focus.
+The player still makes the focus through transmutation using post-anchor materials,
+including a recoverable or repeatable component from cleansed-anchor progression. This keeps
+the anchor as the gate while preserving transmutation as the way new magic becomes physical.
+The recipe must support multiplayer groups and later joiners; one cleanse must not create a
+single irreplaceable focus for one player only.
+
+**A cleansed anchor becomes a permanent regional colour source, not a respawn point.** When
+the first anchor is cleansed, the ruined portal's negative corruption source is removed and
+a stable positive source is added in its place. Its restored region should be larger and
+more consequential than the onboarding prism's radius, so cleansing a world scar visibly
+changes the map even if nearby prisms are later moved. Unlike prisms, cleansed anchors do
+not set player respawn or serve as home infrastructure; their role is campaign-scale
+territory restoration.
+
+**Cleansed ruined portals remain inert landmarks in v1.** Cleansing an anchor may transform
+the ruined portal visually into a coloured, glassy, overgrown, or otherwise healed scar, but
+it does not restore vanilla Nether travel and does not allow the frame to be lit as a normal
+portal. This preserves the existing v1 decision that the Nether and End are disabled or
+inert, while leaving cleansed anchors as future hooks for a later corruption-themed
+reinterpretation of dimensions.
+
+**The onboarding prism gives local guidance to the first anchor.** After activation, the
+first prism should reveal or imply the direction of a nearby first-tier ruined-portal anchor
+through in-world feedback rather than a map, quest log, or global marker. A faint directional
+pulse, distant grey surge, or simple anchor-sense ping are acceptable expressions. The
+selection logic must prefer a reachable surface anchor and avoid making the first campaign
+objective depend on water travel, vertical travel upgrades, or hostile terrain that the
+bootstrap kit cannot reasonably cross.
+
+**The first-tier anchor is guaranteed or normalized near spawn.** The first campaign anchor
+uses ruined-portal aesthetics and fiction, but it should not trust arbitrary vanilla portal
+placement. World generation may create a special first-tier portal variant near spawn, or
+select a nearby candidate and normalize its clearing, reachability, and arena readability.
+Later anchors can lean harder on natural ruined-portal variety; the first one must be
+reliable enough to tune, test, and find.
+
+**The anchor core is guardian-locked until resolution.** While the guardian is active, the
+core cannot be broken, cleansed, exploded, or bypassed by terrain manipulation. Attempts to
+interact with it should produce clear feedback: the tether flares, the core rejects the
+action, and the player learns that the guardian must be killed or starved first. Once the
+guardian is killed or dormant, the core becomes cleanse-channelable rather than physically
+breakable by hooves or ordinary mining. "Break the anchor" is the combat fiction; magical
+cleansing is the actual objective verb.
+
+**The first anchor allows terrain play, but the core rapidly corrupts blocks that cheese
+it.** Players may place blocks, dig cover, and reshape the edge of the clearing; building is
+part of Minecraft and should remain a valid way to prepare. The immediate core and guardian
+tether area, however, should visibly corrupt temporary player blocks that would seal,
+smother, pillar-lock, or trivialize the encounter. Rapid corruption is preferred over broad
+placement denial because it teaches that the anchor is actively pushing back. The guardian's
+slow bolts may arc, splash, or reposition within its leash enough that a simple dirt wall is
+not a complete solution.
+
+**The first guardian resets only after full disengagement.** If every engaged player leaves
+the clearing or leash area for a short grace period, the guardian returns to the anchor and
+regenerates to full health. It does not passively regenerate during active combat. This
+prevents kiting and half-dead permanent bosses without punishing normal dodging,
+repositioning, or multiplayer roles inside the arena. Siege starvation is tracked
+separately; stepping away from combat does not erase siege progress unless colour coverage
+itself drops.
+
+**Siege feedback is diegetic, with debug numbers for tuning.** Normal play should show
+starvation through the anchor and guardian rather than through a progress bar: a dimming
+core tether, slower or weaker idle pulse, faded bolt colour, visible starvation cracks, and
+a dormant posture when the meter completes. The visible siege ring and healed/grey contrast
+should make the player's territorial work readable. Debug or admin commands should expose
+coverage percentage, starvation meter, and dormancy state so the system can be tuned and
+tested without guessing from visuals alone.
+
+**Basic prisms alone can siege the first anchor.** The first peaceful anchor route should
+not depend on bell shrines, hues, or later exploration economy. A player who has completed
+the onboarding prism loop can build and place enough basic prisms to heal the visible siege
+ring and starve the first guardian. Bell shrines and hues may accelerate siege or become
+important for later anchors, but they are not prerequisites for the first anchor's no-kill
+route.
+
+**Discovered anchors can starve while players are away.** Once the first anchor has been
+found or initialized, siege progress does not require a player to stand nearby. If the
+visible siege ring remains sufficiently healed, the starvation meter can advance over
+server/world time while players build, explore, or log off. This should be implemented from
+source-field state and timestamps or checkpoints, not by constantly ticking every anchor.
+Returning players need clear diegetic feedback if the guardian became dormant while they
+were away.
+
+**The first anchor is balanced solo first.** Guardian health, bolt cadence, siege threshold,
+starvation time, and cleanse channel length must all be completable by one player with the
+post-onboarding kit. Co-op should make the encounter faster and more forgiving through split
+attention, recovery, and rainbow cleanse acceleration, but it should not introduce a
+required mechanic for the first anchor. Later anchors can lean harder into co-op-specific
+pressure once the baseline loop is proven.
+
+**First-anchor multiplayer scaling is light.** Guardian health and siege coverage
+thresholds stay fixed regardless of player count. With multiple players present, the
+guardian may switch targets more intelligently, punish obvious channel attempts, or apply
+slightly more interruption pressure, but it should not gain a large health multiplier. The
+first anchor should welcome LAN friends without making the encounter feel worse because
+they joined.
+
+**The first anchor has no special death penalty before death cairns are designed.** A failed
+combat attempt may reset the guardian after disengagement, and the player still has to
+recover according to the current respawn and item rules, but the anchor does not add a
+bespoke death punishment in this milestone. Placed prisms and valid siege progress remain
+world state. Death-corruption and cairn cleansing are deferred to their own design pass so
+the first anchor can prove combat, siege, and cleansing without stacking unresolved systems.
 
 **A rainbow cannot be cast while anyone is being hit**, since both participants must be
 channelling and neither can tank. The guardian must therefore be resolved before the anchor

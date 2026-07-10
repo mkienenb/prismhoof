@@ -9,6 +9,7 @@ import org.gamenet.minecraft.robot.client.model.RobotModel
 import org.gamenet.minecraft.robot.client.model.StickFigureModel
 import org.gamenet.minecraft.robot.client.model.UnicornModel
 import org.gamenet.minecraft.robot.client.render.BabyUnicornEntityRenderer
+import org.gamenet.minecraft.robot.client.render.DazeStarsRenderer
 import org.gamenet.minecraft.robot.client.render.RainbowRibbonRenderer
 import org.gamenet.minecraft.robot.client.render.RobotEntityRenderer
 import org.gamenet.minecraft.robot.client.render.StickFigureEntityRenderer
@@ -36,8 +37,11 @@ object RobotModClient : ClientModInitializer {
         }
         EntityRendererRegistry.register(RobotMod.BABY_UNICORN, ::BabyUnicornEntityRenderer)
 
-        // The arc spans two entities, so it belongs to neither one's renderer.
+        // The arc spans two entities, so it belongs to neither one's renderer. The ring of
+        // stars belongs to one, but it is world-space geometry and a FeatureRenderer would
+        // hand it the model's matrix -- see DazeStarsRenderer.
         RainbowRibbonRenderer.register()
+        DazeStarsRenderer.register()
         RobotMod.logger.info("Robot client initialized")
     }
 }

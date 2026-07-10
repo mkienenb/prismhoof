@@ -17,7 +17,7 @@ import net.minecraft.world.World
  * breeding or growth to hang it off. Summon it directly.
  */
 class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
-    HornedEntity(type, world, HORN, REAR, SWIM_SINK) {
+    HornedEntity(type, world, HORN, REAR, SWIM_SINK, DAZE) {
 
     override fun initGoals() {
         goalSelector.add(0, SwimGoal(this))
@@ -47,6 +47,23 @@ class BabyUnicornEntity(type: EntityType<out BabyUnicornEntity>, world: World) :
             inner = 0.07,
             outer = 0.16,
             dustScale = 0.55f,
+        )
+
+        /**
+         * The foal's star orbit. See `UnicornEntity.DAZE` for the reasoning.
+         *
+         * Scaled off the adult's rather than shrunk by eye, and carried forward off the
+         * neck the same way. A foal's head sits 0.875 up, so the orbit floats around 1.9
+         * blocks -- below a player's eyeline, where the adult's is above it.
+         *
+         * The stars shrink faster than the orbit does. At the adult's proportion three of
+         * them would meet, and a foal would be wearing a solid halo.
+         */
+        private val DAZE = Daze(
+            ringUp = 0.95,
+            ringForward = 0.30,
+            ringRadius = 0.30,
+            starHalfSize = 0.16,
         )
 
         // BabyUnicornModel's hind leg pivots are (+-2.5, 14, 3), hooves on y=24: the

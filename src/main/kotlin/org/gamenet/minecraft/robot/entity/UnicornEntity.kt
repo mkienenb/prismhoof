@@ -1,6 +1,7 @@
 package org.gamenet.minecraft.robot.entity
 
 import net.minecraft.entity.EntityType
+import net.minecraft.entity.LivingEntity
 import net.minecraft.entity.ai.goal.ActiveTargetGoal
 import net.minecraft.entity.ai.goal.LookAroundGoal
 import net.minecraft.entity.ai.goal.LookAtEntityGoal
@@ -14,7 +15,7 @@ import net.minecraft.registry.tag.FluidTags
 import net.minecraft.world.World
 
 class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
-    HornedEntity(type, world, HORN, REAR, SWIM_SINK) {
+    HornedEntity(type, world, HORN, REAR, SWIM_SINK, DAZE) {
 
     /** An adult charges. The stomp and the kick arrive with their own goals. */
     override val attackProfile = AttackProfile(setOf(Attack.CHARGE))
@@ -37,7 +38,20 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
 
         @Suppress("KotlinConstantConditions")
         if (FORCED_FOR_TESTING_DO_NOT_COMMIT) {
-            targetSelector.add(1, ActiveTargetGoal(this, PlayerEntity::class.java, true))
+            // Everything alive that is not itself horned: players, the other mod
+            // entities, and vanilla mobs. HornedEntity is the base of both the adult
+            // and the baby, so this is the whole of "not a unicorn".
+            //
+            // A reciprocal chance of 1 retests every tick rather than one tick in ten,
+            // so a charge starts as soon as one is legal instead of up to half a second
+            // later. checkCanNavigate stays false: the charge is a straight run and does
+            // not want a path.
+            targetSelector.add(
+                1,
+                ActiveTargetGoal(this, LivingEntity::class.java, 1, true, false) {
+                    it !is HornedEntity
+                },
+            )
         }
     }
 
@@ -86,6 +100,34 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
             inner = 0.10,
             outer = 0.24,
             dustScale = 0.8f,
+        )
+
+        /**
+         * The ring of stars, measured off the head pivot at [HORN]`.neckUp` = 1.3125.
+         *
+         * [Daze.ringUp] clears the horn, which stands 1.0 block above that pivot -- so the
+         * ring floats a quarter of a block over the point of the horn, and the horn spears
+         * up into it as the head lolls. Below the tip the horn would cut the ring in half;
+         * much above it the ring detaches from the animal and reads as weather.
+         *
+         * That puts the ring 2.56 blocks up, about a block above a player's eyes.
+         *
+         * [Daze.ringForward] carries the orbit forward off the neck joint and over the
+         * muzzle; without it a ring this size floats back over the withers, which is what
+         * the first screenshots showed. The radius is a touch narrower than the head so the
+         * stars clear the ears without hooping the whole skull.
+         *
+         * The stars are big -- [Daze.starHalfSize] 0.24 is a star nearly half a block
+         * across, better than half the orbit's radius. A daze star should be a fat cartoon
+         * star you cannot miss, not a sparkle. Three of them at this size still leave clear
+         * gaps around the orbit, so they read as three stars going round rather than a
+         * solid crown.
+         */
+        private val DAZE = Daze(
+            ringUp = 1.15,
+            ringForward = 0.45,
+            ringRadius = 0.42,
+            starHalfSize = 0.24,
         )
 
         // UnicornModel's hind leg pivots are (+-3, 10, 5), and the hooves land on

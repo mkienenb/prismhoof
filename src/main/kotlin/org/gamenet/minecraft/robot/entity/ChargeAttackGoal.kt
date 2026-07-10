@@ -91,17 +91,25 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
         finish()
     }
 
+    /**
+     * The pose's length is not a constant: a charge that hit a wall owes a longer
+     * recovery than one that ran out. [HornedEntity.chargeBounced] is set during the run
+     * and read here from the tick after, so the counter it is compared against is already
+     * the right one on the first recovery tick.
+     */
     override fun tick() {
         if (finished) return
         val elapsed = entity.poseTicks
-        val next = when (Charge.phaseAt(elapsed)) {
+        val duration = Charge.durationTicks(entity.chargeBounced)
+        val next = when (Charge.phaseAt(elapsed, entity.chargeBounced)) {
             ChargePhase.WINDUP -> windup(elapsed)
             ChargePhase.RUN -> run(elapsed)
             ChargePhase.RECOVERY -> recover(elapsed)
-            ChargePhase.DONE -> Charge.DURATION_TICKS
+            ChargePhase.DONE -> duration
         }
         if (finished) return
-        if (next >= Charge.DURATION_TICKS) {
+        // Re-read: `run` may have set the flag this very tick, which lengthens the pose.
+        if (next >= Charge.durationTicks(entity.chargeBounced)) {
             finish()
             return
         }
@@ -169,15 +177,31 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
 
         val end = runEnds()
         if (end != RunEnd.NONE) {
-            // Kill the horizontal drive on the spot. Left running against a wall, the
-            // per-tick velocity would grind the unicorn along it for the rest of the run.
-            entity.setVelocity(0.0, entity.velocity.y, 0.0)
-            entity.velocityDirty = true
-            // The one thing an early end changes about the recovery: what it looks like.
-            // A charge that hit a wall shakes its head off it; a charge that ran out, or
-            // bogged down, or waded in, skids. The timing, the velocity kill, the lockout
-            // and the cooldown are identical either way.
+            // What an early end changes about the recovery: what it looks like, and how
+            // long it lasts. A charge that hit a wall lolls its head through a daze more
+            // than twice the length of the skid a charge that ran out -- or bogged down,
+            // or waded in -- owes. The pose's duration follows this flag, and `tick`
+            // reads it to find that duration.
             entity.chargeBounced = end == RunEnd.IMPACT
+
+            // Kill the horizontal drive on the spot -- left running against a wall, the
+            // per-tick velocity would grind the unicorn along it for the rest of the run --
+            // and, if it was a wall, throw the animal back off it.
+            //
+            // The recoil is not decoration. On impact the hitbox stops flush against the
+            // stone, but the charging head is a lowered lance: the horn tip sits better
+            // than a block ahead of the chest, which is to say *inside the block*. The
+            // daze is drawn on the head, and the sparkles that draw its ring spawn at the
+            // tip -- so with the unicorn left where it stopped, the entire animation plays
+            // where no player can see it. Backing off the wall is what puts the head in the
+            // open air, and it is also simply what a body that ran into a wall does.
+            //
+            // An impulse, not a fixed step: `recover` decays it against SKID_FRICTION, so
+            // the unicorn drifts back about RECOIL_SPEED / (1 - SKID_FRICTION) blocks and
+            // settles. Vertical velocity is untouched, as it is everywhere in this goal.
+            val recoil = if (end == RunEnd.IMPACT) -RECOIL_SPEED else 0.0
+            entity.setVelocity(headingX * recoil, entity.velocity.y, headingZ * recoil)
+            entity.velocityDirty = true
             // Not a stop: fall into the recovery and out of it, so an early end runs the
             // same cleanup and earns the same lockout as a full run.
             return Charge.RECOVERY_BEGINS
@@ -235,11 +259,16 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
     }
 
     /**
-     * Fifteen ticks in which the unicorn cannot turn and cannot start another attack.
+     * Fifteen ticks in which the unicorn cannot turn and cannot start another attack --
+     * or thirty-four of them, if it hit a wall. See [Charge.recoveryTicks].
      *
      * Neither is enforced by a flag. It cannot turn because this goal holds LOOK and
      * writes the snapshotted yaw back every tick; it cannot attack because the pose is
      * still CHARGE and every attack goal refuses to start on a posing entity.
+     *
+     * [SKID_FRICTION] is applied through both. After an impact the horizontal velocity is
+     * already zero -- `run` killed it on the tick of the collision -- so the extra ticks
+     * multiply nothing, and a dazed unicorn stands where it stopped.
      */
     private fun recover(elapsed: Int): Int {
         entity.navigation.stop()
@@ -319,5 +348,15 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
 
         /** Horizontal velocity retained per recovery tick: fifteen of these ≈ a stop. */
         const val SKID_FRICTION = 0.80
+
+        /**
+         * The bounce off a wall, in blocks per tick, backward along the run's heading.
+         *
+         * Decayed by [SKID_FRICTION] each recovery tick, so it carries the unicorn back
+         * about `0.24 / (1 - 0.80)` = 1.2 blocks -- roughly the length of the lowered horn,
+         * which is exactly how far inside the wall the tip was when the run stopped. Enough
+         * to pull the head into open air, not enough to look like a knockback.
+         */
+        const val RECOIL_SPEED = 0.24
     }
 }

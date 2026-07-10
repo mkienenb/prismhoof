@@ -95,9 +95,22 @@ Two traps, both of which have already cost a debugging cycle:
 For anything meant to read as light rather than as a surface, prefer
 `RenderLayer.getBeaconBeam(texture, true)`: no cutout, no lightmap sampler (so it is
 emissive without asking), translucent blending, and it depth-*tests* while writing only
-colour — so world geometry occludes it but it never occludes itself. It also draws
-backfaces, so emit **one** winding. A second, mirrored quad blends over the first and
-doubles the opacity.
+colour — so world geometry occludes it but it never occludes itself.
+
+It **culls back faces** — verified against 1.21.1, and the opposite of what this note
+used to claim. A quad wound clockwise as seen from the camera has its back face toward
+the viewer and is discarded entirely: it renders nothing, not a doubled or dimmed
+version. This already cost a full debugging cycle on the daze stars, which drew nothing
+until the winding was reversed. So:
+
+- A **camera-facing billboard** (`DazeStarsRenderer`) must order its four corners
+  counter-clockwise as seen from the camera. One winding is correct — a billboard only
+  ever presents one face — and a mirror would just be a culled back face, not a second
+  visible quad.
+- A **fixed-orientation ribbon or ring** (`RainbowRibbonRenderer`, `BillboardRingRenderer`)
+  wound with a single winding is visible from one side only. To be seen from both, emit
+  the quad twice with opposite windings, accepting that the translucent blend doubles the
+  opacity where they overlap.
 
 ## Entity model conventions
 
@@ -199,6 +212,12 @@ reads identically to "no errors."
 Shell commands must be **statically analyzable** — no `$(...)` command substitution,
 no heredocs, no `find`/`unzip` piped into each other in one line. Run the `find`
 first, read the path, then use it literally in the next command.
+
+**Never edit a file with `sed -i`, `awk`, `perl -i`, or a shell redirect.** Use the
+Edit and Write tools. An in-place `sed` is unreviewable, silently matches zero lines
+or more lines than intended, and its regex is one unescaped character away from
+mangling the file. The same goes for reading: prefer Read and Grep over `cat`, `head`,
+`tail`, and `sed -n`.
 
 Commit with repeated `git commit -m` flags, one per paragraph. Not a heredoc.
 

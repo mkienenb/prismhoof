@@ -32,6 +32,8 @@ abstract class HornedEntity(
      * offset -- see [tiltSink].
      */
     private val swimSink: Double,
+    /** How big the ring of stars is, and how high it floats. See [Daze]. */
+    private val daze: Daze,
 ) : PathAwareEntity(type, world) {
 
     /**
@@ -147,6 +149,45 @@ abstract class HornedEntity(
         val inner: Double,
         val outer: Double,
         val dustScale: Float,
+    )
+
+    /**
+     * The circle the daze stars orbit over a stunned head, in blocks. Read by
+     * `DazeStarsRenderer`. The circle itself is invisible -- only the stars on it are drawn.
+     *
+     * It is measured from the **head pivot** rather than from the horn tip, and that is the
+     * whole design. The tip moves: it lolls, it lifts out of the wall it just hit, and
+     * during the run it is a lowered lance a block and a bit in front of the chest. Stars
+     * hung off it would swing, tilt, and -- for the first ticks after an impact, which are
+     * the ticks they most need to be seen -- orbit inside a stone block. The head pivot
+     * only ever follows the animal's position and its body yaw.
+     *
+     * The orbit is horizontal in **world** axes, so it never edges out of view by pitching,
+     * and each star billboards to face the camera, so none thins to a line when the player
+     * looks along the plane. It is the cartoon convention, and the cartoon convention is
+     * what was asked for.
+     *
+     * (A drawn ring band along this circle was tried and set aside -- it read as a halo,
+     * not a daze. The halo lives on in `BillboardRingRenderer` for later reuse.)
+     *
+     * The size is per-animal because a foal's head is smaller and closer to the ground; the
+     * adult's orbit on a foal reads as a hoop it is standing inside.
+     */
+    data class Daze(
+        /** The orbit's centre, above the head pivot. Clear of the horn. */
+        val ringUp: Double,
+        /**
+         * The orbit's centre, ahead of the head pivot along the facing.
+         *
+         * The pivot is the base of the neck, which sits behind the muzzle -- so an orbit
+         * centred straight above it reads as floating back over the withers. This carries
+         * it forward, over the head itself, where a cartoon daze belongs.
+         */
+        val ringForward: Double,
+        /** The orbit's radius, at the depth of the daze. */
+        val ringRadius: Double,
+        /** Half the width of one star's billboard, so a star is twice this across. */
+        val starHalfSize: Double,
     )
 
     /** Client-side only; counts down to the next sparkle. */
@@ -451,29 +492,150 @@ abstract class HornedEntity(
      * Negative is nose-up: pitch grows downward, as the entity's own does.
      */
     fun poseNod(animationProgress: Float, rear: Float, swim: Float, chargeTicks: Float): Float {
-        val drop = Charge.headDrop(chargeTicks) * CHARGE_HEAD_DROP + woozyLift(chargeTicks)
+        val drop = Charge.headDrop(chargeTicks, chargeBounced) * CHARGE_HEAD_DROP +
+            woozyPitch(chargeTicks)
         if (rear <= 0.0f && swim <= 0.0f) return drop
         val nod = MathHelper.cos(animationProgress * NOD_RATE) * NOD_AMPLITUDE
         return rear * (REAR_HEAD_LIFT + nod) + swim * SWIM_HEAD_LIFT + drop
     }
 
     /**
-     * Radians of head **yaw** owed to the running pose: the woozy shake, and nothing else.
+     * Radians of head **yaw** owed to the running pose: the woozy loll, and nothing else.
      *
      * The sibling of [poseNod], and it exists for the same reason. `setAngles` adds this to
      * `head.yaw` and [hornTip] adds it to the head's yaw when it reconstructs the tip. Two
-     * copies of a damped sine would drift the instant either was tuned, and the sparkles --
-     * and in the `charge-impact` phase the hit volume -- would leave the horn.
+     * copies of the curve would drift the instant either was tuned, and the sparkles -- and
+     * in the `charge-impact` phase the hit volume -- would leave the horn.
      *
-     * Zero unless a charge is running and that charge ended against something solid. Only
-     * the recovery's fifteen ticks are non-zero; [Charge.headShake] enforces the window.
+     * Zero unless a charge is running and that charge ended against something solid.
+     * [Charge.lollYaw] enforces the window.
      */
     fun poseTurn(chargeTicks: Float): Float =
-        if (chargeBounced) Charge.headShake(chargeTicks) * WOOZY_HEAD_SHAKE else 0.0f
+        if (chargeBounced) Charge.lollYaw(chargeTicks) * WOOZY_LOLL_YAW else 0.0f
 
-    /** The nose coming up out of the wall, on the same envelope the skid would have used. */
-    private fun woozyLift(chargeTicks: Float): Float =
-        if (chargeBounced) Charge.skidAmount(chargeTicks) * WOOZY_HEAD_LIFT else 0.0f
+    /**
+     * The pitch half of the loll, plus the lift it circles around.
+     *
+     * Two terms and they say different things. [Charge.lollPitch] is the circle: paired
+     * with the yaw in [poseTurn] it sweeps the horn tip around a ring, and it is signed
+     * negative here so the ring goes up over the nose rather than down through the chest.
+     * The lift is the nose coming out of the wall and staying out -- negative, nose-up --
+     * without which the ring is traced inside the block the unicorn just hit and no player
+     * ever sees it. [Charge.headDrop] does the fast part of that; this holds it.
+     *
+     * Both ride [Charge.woozyAmount] and are therefore zero on the recovery's first tick.
+     * Nothing here snaps.
+     */
+    private fun woozyPitch(chargeTicks: Float): Float {
+        if (!chargeBounced) return 0.0f
+        return Charge.lollPitch(chargeTicks) * WOOZY_LOLL_PITCH +
+            Charge.woozyAmount(chargeTicks) * WOOZY_HEAD_LIFT
+    }
+
+    /**
+     * How far the barrel has settled toward the ground during a woozy recovery, in blocks.
+     *
+     * Zero unless a charge is running and it ended against a wall. The sag is what makes a
+     * daze read as a daze rather than as a stumble: the forelegs buckle (the models' own
+     * `WOOZY_KNEE`) and the animal comes *down*.
+     *
+     * The distance lives here rather than in either model because [hornTip] must subtract
+     * exactly what `setAngles` adds. A sink the model knew and the tip reconstruction did
+     * not would lower the drawn horn and leave the ring of sparkles hanging where the horn
+     * used to be -- and the sparkles are the tell-tale for the hit volume that arrives in
+     * `charge-impact`.
+     */
+    fun woozySink(chargeTicks: Float): Double {
+        if (!chargeBounced) return 0.0
+        return Charge.woozyAmount(chargeTicks).toDouble() * WOOZY_SINK_BLOCKS
+    }
+
+    /**
+     * [woozySink] in model pixels, for the generated `setAngles`.
+     *
+     * The model works in pixels and the entity in blocks, so the conversion happens here,
+     * once -- as [rearSinkPixels] does, and for the same reason.
+     */
+    fun woozySinkPixels(chargeTicks: Float): Float = (woozySink(chargeTicks) * 16.0).toFloat()
+
+    /**
+     * How present the ring of stars is, 0 to 1: the daze's own envelope, and nothing else.
+     *
+     * Zero unless a charge is running and it ended against a wall, so `DazeStarsRenderer`
+     * can test this one number and skip every entity in the world that is not seeing stars.
+     * It rises and falls with [Charge.woozyAmount], which means the ring fades in over two
+     * ticks and out over twelve rather than popping.
+     */
+    fun dazeAmount(tickDelta: Float): Float {
+        if (!chargeBounced) return 0.0f
+        return Charge.woozyAmount(chargeElapsed(tickDelta))
+    }
+
+    /**
+     * The centre of the star orbit, in world space: up and forward from the head pivot.
+     *
+     * Not from the horn tip, and not carrying the head's aim. Forward is the body's facing,
+     * the same `(-sin, 0, cos)` [headPivot] steps the neck along. See [Daze].
+     *
+     * Rearing and swimming would move this, and neither is applied. Nothing is missing: a
+     * charge sets no [RearSpec] and a run that ends in water ends the charge outright, so
+     * [dazeAmount] is zero for every tick either of those poses could be running. If a
+     * later pose ever lets a leaning unicorn see stars, this has to swing about the hip
+     * the way [hornTip] does.
+     */
+    fun dazeRingCentre(tickDelta: Float): Vec3d {
+        val bodyRad = bodyRadians(tickDelta)
+        return headPivot(tickDelta).add(
+            -MathHelper.sin(bodyRad).toDouble() * daze.ringForward,
+            daze.ringUp,
+            MathHelper.cos(bodyRad).toDouble() * daze.ringForward,
+        )
+    }
+
+    /**
+     * The ring's radius, swelling from most of its size to all of it as the daze deepens.
+     *
+     * Never from zero. A ring that grows out of a point reads as an explosion at the
+     * moment of impact, which is the one thing already well drawn -- by the impact itself.
+     */
+    fun dazeRingRadius(tickDelta: Float): Double =
+        daze.ringRadius * (RING_MIN_SCALE + (1.0 - RING_MIN_SCALE) * dazeAmount(tickDelta))
+
+    /** Half a star's width, in blocks. */
+    fun dazeStarHalfSize(): Double = daze.starHalfSize
+
+    /** Where the stars have got to around the ring, in radians. See [Charge.starSpin]. */
+    fun dazeSpin(tickDelta: Float): Float = Charge.starSpin(chargeElapsed(tickDelta))
+
+    /** The body's facing, in radians, interpolated. */
+    private fun bodyRadians(tickDelta: Float): Float =
+        MathHelper.lerpAngleDegrees(tickDelta, prevBodyYaw, bodyYaw) *
+            MathHelper.RADIANS_PER_DEGREE
+
+    /**
+     * Where the head's own pivot -- the base of the neck's joint, not the horn -- sits in
+     * world space.
+     *
+     * It hangs off the body, so it swings with `bodyYaw` and carries none of the head's
+     * own aim; and while the unicorn sags out of an impact it comes down with the barrel,
+     * which `setAngles` draws by adding the identical [woozySinkPixels] to `body.pivotY`.
+     *
+     * [hornTip] builds on this and then adds the head's aim. `DazeStarsRenderer` uses it
+     * bare, which is exactly why the ring of stars is steady while the horn wanders.
+     *
+     * Carries no rearing or swimming tilt -- see [hornTip], which applies that afterwards.
+     */
+    fun headPivot(tickDelta: Float): Vec3d {
+        val bodyRad = bodyRadians(tickDelta)
+        return Vec3d(
+            MathHelper.lerp(tickDelta.toDouble(), prevX, x) -
+                MathHelper.sin(bodyRad) * horn.neckForward,
+            MathHelper.lerp(tickDelta.toDouble(), prevY, y) +
+                horn.neckUp - woozySink(chargeElapsed(tickDelta)),
+            MathHelper.lerp(tickDelta.toDouble(), prevZ, z) +
+                MathHelper.cos(bodyRad) * horn.neckForward,
+        )
+    }
 
     /**
      * Where this entity's horn tip sits in world space.
@@ -488,24 +650,25 @@ abstract class HornedEntity(
         val py = MathHelper.lerp(tickDelta.toDouble(), prevY, y)
         val pz = MathHelper.lerp(tickDelta.toDouble(), prevZ, z)
 
-        // The head pivot hangs off the body, so it swings with bodyYaw...
-        val bodyRad = MathHelper.lerpAngleDegrees(tickDelta, prevBodyYaw, bodyYaw) *
-            MathHelper.RADIANS_PER_DEGREE
-        val baseX = px - MathHelper.sin(bodyRad) * horn.neckForward
-        val baseY = py + horn.neckUp
-        val baseZ = pz + MathHelper.cos(bodyRad) * horn.neckForward
+        val chargeTicks = chargeElapsed(tickDelta)
 
-        // ...but the horn hangs off the head, which look-tracking aims with
+        val bodyRad = bodyRadians(tickDelta)
+        val base = headPivot(tickDelta)
+        val baseX = base.x
+        val baseY = base.y
+        val baseZ = base.z
+
+        // The horn hangs off the head, which look-tracking aims with
         // headYaw/pitch. Pitching down by p carries the tip forward and lowers it.
         // While rearing or swimming the head lifts too, and `setAngles` adds the
         // identical poseNod to head.pitch -- if these two disagree the tip drifts
         // off the horn.
         val rear = rearAmount(tickDelta)
         val swim = swimAmount(tickDelta)
-        val chargeTicks = chargeElapsed(tickDelta)
-        // The woozy shake is a yaw the head carries on top of its aim, and `setAngles` adds
+        // The woozy loll is a yaw the head carries on top of its aim, and `setAngles` adds
         // the identical poseTurn to head.yaw. Leave it out here and the sparkles swing off
-        // the horn for the fifteen ticks it matters most that they do not.
+        // the horn for the thirty-four ticks it matters most that they do not -- these are
+        // the ticks in which the sparkles *are* the animation.
         val headRad = MathHelper.lerpAngleDegrees(tickDelta, prevHeadYaw, headYaw) *
             MathHelper.RADIANS_PER_DEGREE + poseTurn(chargeTicks)
         val pitchRad = MathHelper.lerpAngleDegrees(tickDelta, prevPitch, pitch) *
@@ -568,7 +731,12 @@ abstract class HornedEntity(
     /**
      * A sparkle, every [Horn.minTicks] to `minTicks + jitterTicks` ticks -- and several
      * times faster while a charge winds up, which is half of what makes the windup read
-     * as a threat rather than as a stumble.
+     * as a threat rather than as a stumble. Somewhat faster through a woozy recovery too,
+     * where a horn still discharging says the animal is rattled.
+     *
+     * Decoration in both cases. An earlier version thickened this stream fivefold through
+     * the daze and asked it to *draw* the ring of stars, tracing the horn tip's loll; it
+     * drew a smear. See [Charge.sparkleIntervalScale] and `DazeStarsRenderer`.
      *
      * The scale is on the *interval*, so a foal's sparse horn and an adult's busy one
      * thicken by the same factor rather than to the same density. `ceil` keeps it from
@@ -577,8 +745,9 @@ abstract class HornedEntity(
     private fun spawnHornSparkles() {
         if (--sparkleCooldown > 0) return
         val interval = horn.minTicks + random.nextInt(horn.jitterTicks)
-        sparkleCooldown =
-            MathHelper.ceil(interval * Charge.sparkleIntervalScale(chargeElapsed(1.0f)))
+        sparkleCooldown = MathHelper.ceil(
+            interval * Charge.sparkleIntervalScale(chargeElapsed(1.0f), chargeBounced),
+        )
 
         val tip = hornTip(1.0f)
         val offset = randomShellOffset()
@@ -669,16 +838,45 @@ abstract class HornedEntity(
         private const val CHARGE_HEAD_DROP = 0.9f
 
         /**
-         * The woozy recovery: how far the head swings to each side as it is shaken, and
-         * how far the nose comes up while that happens.
+         * The woozy recovery: the radius of the circle the head lolls around, and how far
+         * the head is held up while it does.
+         *
+         * The first two are the two axes of one ellipse; the pitch is negative so the
+         * muzzle circles up over the nose rather than down through the chest.
+         *
+         * Wider than they were, and the widening is the point. These angles used to be
+         * held down by a second job: the horn tip swept this ellipse, and the sparkles it
+         * shed were supposed to draw the ring of stars, so the ellipse had to be a
+         * *circle* -- equal axes -- or the ring came out an oval. `DazeStarsRenderer` draws
+         * the ring now, and the loll is free to be shaped like a head instead of like a
+         * circle. A horse sways further side to side than it nods, so the yaw is the
+         * longer axis.
          *
          * Yaw and pitch only. Roll is the natural way to draw a dazed head and it is
          * forbidden here, because [hornTip] reconstructs the tip from yaw and pitch alone
          * -- a roll would move the horn somewhere the sparkles, and later the hit volume,
          * would not follow.
          */
-        private const val WOOZY_HEAD_SHAKE = 0.42f  // 24 degrees at the first swing
-        private const val WOOZY_HEAD_LIFT = -0.22f  // nose up, out of the wall
+        private const val WOOZY_LOLL_YAW = 0.70f    // 40 degrees each way, first circle
+        private const val WOOZY_LOLL_PITCH = -0.52f // 30 degrees nose-up at the ring's top
+        private const val WOOZY_HEAD_LIFT = -0.30f  // and held up, clear of the wall
+
+        /** How much of its radius the ring of stars has already reached as it fades in. */
+        private const val RING_MIN_SCALE = 0.72
+
+        /**
+         * How far the barrel settles toward the ground at the depth of the daze, in blocks.
+         *
+         * One distance for the adult and the foal alike, unlike the rear's sink -- that one
+         * is anatomy (how far a hock folds) and this one is a buckle. A foal is smaller, so
+         * the same drop reads as slightly more of a collapse on it, which is right.
+         *
+         * The hooves do not move, so a deep sink pulls the legs off the ground -- but the
+         * forelegs buckle by 60 degrees (`WOOZY_KNEE`), which lowers the withers by more
+         * than this on its own. The sink is what makes the barrel follow them down instead
+         * of hanging in the air above bent legs.
+         */
+        private const val WOOZY_SINK_BLOCKS = 0.17
 
         /** One mote per this many blocks of arc, per tick. Tuned by eye. */
         private const val BLOCKS_PER_MOTE = 4.0
