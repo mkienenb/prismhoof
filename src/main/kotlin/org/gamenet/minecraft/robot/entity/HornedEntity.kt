@@ -646,23 +646,13 @@ abstract class HornedEntity(
      * against the smoothly-rendered entity it is supposed to be attached to.
      */
     fun hornTip(tickDelta: Float): Vec3d {
-        val px = MathHelper.lerp(tickDelta.toDouble(), prevX, x)
-        val py = MathHelper.lerp(tickDelta.toDouble(), prevY, y)
-        val pz = MathHelper.lerp(tickDelta.toDouble(), prevZ, z)
-
         val chargeTicks = chargeElapsed(tickDelta)
-
         val bodyRad = bodyRadians(tickDelta)
-        val base = headPivot(tickDelta)
-        val baseX = base.x
-        val baseY = base.y
-        val baseZ = base.z
 
-        // The horn hangs off the head, which look-tracking aims with
-        // headYaw/pitch. Pitching down by p carries the tip forward and lowers it.
-        // While rearing or swimming the head lifts too, and `setAngles` adds the
-        // identical poseNod to head.pitch -- if these two disagree the tip drifts
-        // off the horn.
+        // The horn hangs off the head, which look-tracking aims with headYaw/pitch.
+        // Pitching down by p carries the tip forward and lowers it. While rearing or
+        // swimming the head lifts too, and `setAngles` adds the identical poseNod to
+        // head.pitch -- if these two disagree the tip drifts off the horn.
         val rear = rearAmount(tickDelta)
         val swim = swimAmount(tickDelta)
         // The woozy loll is a yaw the head carries on top of its aim, and `setAngles` adds
@@ -674,58 +664,37 @@ abstract class HornedEntity(
         val pitchRad = MathHelper.lerpAngleDegrees(tickDelta, prevPitch, pitch) *
             MathHelper.RADIANS_PER_DEGREE +
             poseNod(age + tickDelta, rear, swim, chargeTicks)
-        val cosP = MathHelper.cos(pitchRad)
-        val sinP = MathHelper.sin(pitchRad)
-        val forward = horn.hornForward * cosP + horn.hornUp * sinP
-        val up = horn.hornUp * cosP - horn.hornForward * sinP
 
-        val tip = Vec3d(
-            baseX - MathHelper.sin(headRad) * forward,
-            baseY + up,
-            baseZ + MathHelper.cos(headRad) * forward,
-        )
-
-        // Rearing turns the whole model about the hip and then drops it by `sink`,
-        // carrying the horn with it -- a 40 degree rear moves an adult's tip by most
-        // of a block. Swimming does the same about the same hip, more gently and
-        // without the sink. The renderer does this with a matrix it never shares, so
-        // redo it here, and in the same order: rotate about the un-sunk hip, then sink.
+        // All the trig stays here, on `MathHelper`, so the tip lands exactly where it
+        // always has; [PartPlacement.place] does only the arithmetic. Rearing (and
+        // swimming, more gently) turns the whole model about the hip and then drops it by
+        // `sink`, carrying the horn along -- the same swing the renderer does with a matrix
+        // it never shares. The lateral axis makes a positive rotation drop the nose, so
+        // `place` is fed cos/sin of `-tilt` to rear.
         val tilt = tiltRadians(tickDelta)
-        if (tilt == 0.0f) return tip
-        // The hip sits above and behind the entity's centre. Behind is -forward, and
-        // forward is (-sin yaw, 0, cos yaw).
-        val pivot = Vec3d(
-            px + MathHelper.sin(bodyRad) * rearGeom.pivotBack,
-            py + rearGeom.pivotUp,
-            pz - MathHelper.cos(bodyRad) * rearGeom.pivotBack,
+        val p = PartPlacement.place(
+            originX = MathHelper.lerp(tickDelta.toDouble(), prevX, x),
+            originY = MathHelper.lerp(tickDelta.toDouble(), prevY, y),
+            originZ = MathHelper.lerp(tickDelta.toDouble(), prevZ, z),
+            bodySin = MathHelper.sin(bodyRad).toDouble(),
+            bodyCos = MathHelper.cos(bodyRad).toDouble(),
+            pivotUp = horn.neckUp,
+            pivotForward = horn.neckForward,
+            pivotSink = woozySink(chargeTicks),
+            headSin = MathHelper.sin(headRad).toDouble(),
+            headCos = MathHelper.cos(headRad).toDouble(),
+            pitchSin = MathHelper.sin(pitchRad).toDouble(),
+            pitchCos = MathHelper.cos(pitchRad).toDouble(),
+            offsetUp = horn.hornUp,
+            offsetForward = horn.hornForward,
+            hipUp = rearGeom.pivotUp,
+            hipBack = rearGeom.pivotBack,
+            tilt = tilt.toDouble(),
+            tiltCos = MathHelper.cos(-tilt).toDouble(),
+            tiltSin = MathHelper.sin(-tilt).toDouble(),
+            sink = tiltSink(tickDelta),
         )
-        val swung = rearRotate(tip, pivot, bodyRad, tilt)
-        return swung.subtract(0.0, tiltSink(tickDelta), 0.0)
-    }
-
-    /**
-     * Swing [point] up and back about the entity's lateral axis, as a rear does.
-     *
-     * The axis is the body's lateral, so this rotates in the plane the unicorn is
-     * facing along and not in some world-aligned one.
-     *
-     * The sign is the trap. Here the lateral axis is `(cos yaw, 0, sin yaw)`, whose
-     * cross product with the forward vector points *down*, so a positive rotation
-     * about it drops the nose. Negate to rear. The renderer's matrix runs in a frame
-     * where local +Z is backward and the equivalent rotation is positive. Two
-     * frames, two signs, one pose; get either wrong and the horn sparkles detach
-     * from the horn, which is what makes them a usable tell-tale.
-     */
-    private fun rearRotate(point: Vec3d, pivot: Vec3d, bodyRad: Float, angle: Float): Vec3d {
-        val axis = Vec3d(MathHelper.cos(bodyRad).toDouble(), 0.0, MathHelper.sin(bodyRad).toDouble())
-        val d = point.subtract(pivot)
-        val cos = MathHelper.cos(-angle).toDouble()
-        val sin = MathHelper.sin(-angle).toDouble()
-        // Rodrigues: d cos + (axis x d) sin + axis (axis . d)(1 - cos).
-        val rotated = d.multiply(cos)
-            .add(axis.crossProduct(d).multiply(sin))
-            .add(axis.multiply(axis.dotProduct(d) * (1.0 - cos)))
-        return pivot.add(rotated)
+        return Vec3d(p.x, p.y, p.z)
     }
 
     /**
