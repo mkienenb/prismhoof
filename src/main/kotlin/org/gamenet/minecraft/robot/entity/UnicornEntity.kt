@@ -178,5 +178,14 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
                 .add(EntityAttributes.GENERIC_MAX_HEALTH, 40.0)
                 .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.35)
                 .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 6.0)
+                // A horse's step height, not a zombie's. The default 0.6 makes a single
+                // one-block lip register as a frontal collision: `LivingEntity.travel` cannot
+                // auto-step over it, so `horizontalCollision` latches, `ChargeAttackGoal.runEnds`
+                // reads that as `RunEnd.IMPACT`, and the charge dazes as if it hit a wall -- a
+                // one-block step is not a wall. At 1.0 the unicorn mounts a one-block step
+                // mid-charge like a real horse (vanilla horses use exactly this), the collision
+                // never latches, and the run continues. A genuine 2+ block wall still exceeds
+                // the step height, still latches the collision, and still dazes.
+                .add(EntityAttributes.GENERIC_STEP_HEIGHT, 1.0)
     }
 }

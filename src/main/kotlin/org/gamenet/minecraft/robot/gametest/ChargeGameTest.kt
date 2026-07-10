@@ -331,6 +331,118 @@ class ChargeGameTest : FabricGameTest {
     }
 
     /**
+     * A charge into a single one-block step climbs it and does **not** daze.
+     *
+     * The bug: the unicorn's step height was the mob default 0.6, so a one-block lip that
+     * `LivingEntity.travel` cannot auto-step over latched `horizontalCollision`, which
+     * `runEnds` reads as `RunEnd.IMPACT` -- and the charge woozed as if it had hit a wall.
+     * A one-block step is not a wall. Raising step height to a horse's 1.0 lets the run
+     * mount the lip mid-charge: the collision never latches, the impact flag stays clear,
+     * and the unicorn climbs onto the step in the same tick it reaches it.
+     *
+     * This needs a real world tick, because only the server's `travel` performs the
+     * auto-step; a hand-driven `run()` writes velocity but never resolves collision.
+     *
+     * The arena is **deliberately compact and the test completes early**, the tick the climb
+     * is observed rather than after the full 13.5-block run. GameTest packs structures in a
+     * grid and does not clip a test's block writes to its own cell, so a long +Z runway (as
+     * `buildRunway` paints) lands in a neighbour's world -- here it raised the pig's landing
+     * floor in `ChargeImpactGameTest` and cost it 0.7 of a block of fall damage. A short lane
+     * that ends where the assertion is made cannot reach that far.
+     */
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200)
+    fun aChargeOverAOneBlockStepClimbsItAndDoesNotDaze(context: TestContext) {
+        val origin = context.getAbsolutePos(BlockPos(0, 0, 0))
+        // Force only the near chunks: the assertion lands while the unicorn is still ~8
+        // blocks out, so the run never leaves this neighbourhood before the test completes.
+        for (cx in -1..1) {
+            for (cz in -1..1) {
+                context.world.setChunkForced((origin.x shr 4) + cx, (origin.z shr 4) + cz, true)
+            }
+        }
+        // Floor at y=2 (top face y=3, where the unicorn stands), and a one-block lip across
+        // the lane from z=7 on (top face y=4). The lane is short: it only has to carry the
+        // run to the step and a couple of blocks up onto it.
+        for (x in -3..5) {
+            for (z in -2..12) {
+                context.world.setBlockState(origin.add(x, 2, z), Blocks.STONE.defaultState)
+                if (z >= 7) {
+                    context.world.setBlockState(origin.add(x, 3, z), Blocks.STONE.defaultState)
+                }
+            }
+        }
+        val startFloorY = (origin.y + 3).toDouble()
+        val stepTopY = (origin.y + 4).toDouble()
+
+        val unicorn = context.spawnEntity(RobotMod.UNICORN, BlockPos(2, 3, 2))
+        val target = context.spawnEntity(EntityType.ARMOR_STAND, BlockPos(2, 3, 2))
+
+        var mark: Vec3d? = null
+        var chargeSeen = false
+        var bouncedDuringRun = false
+        var climbed = false
+        var reachedRun = false
+        var asserted = false
+
+        context.runAtTick(2) {
+            // The target sits on top of the step so the charge is aimed straight over the lip.
+            target.setPosition(unicorn.x, stepTopY, unicorn.z + 8.0)
+            unicorn.target = target
+            faceNorthOnGround(unicorn)
+            mark = unicorn.pos
+        }
+
+        for (tick in 3L..190L) {
+            context.runAtTick(tick) {
+                if (asserted) return@runAtTick
+
+                if (unicorn.pose == Pose.CHARGE) {
+                    chargeSeen = true
+                    if (unicorn.chargeBounced) bouncedDuringRun = true
+                    if (unicorn.poseTicks >= Charge.RUN_BEGINS) reachedRun = true
+                    // The lip is one block up; the auto-step lands the feet on its top face
+                    // in the same tick the run reaches it. Catch that the moment it happens,
+                    // while the unicorn is still well short of any neighbouring structure.
+                    if (unicorn.y > stepTopY - 0.25) {
+                        climbed = true
+                        asserted = true
+                        context.assertTrue(
+                            !bouncedDuringRun,
+                            "a one-block step is not a wall: the charge must not daze on it",
+                        )
+                        context.complete()
+                    }
+                    return@runAtTick
+                }
+
+                if (!chargeSeen) {
+                    val at = mark ?: return@runAtTick
+                    unicorn.refreshPositionAndAngles(at.x, at.y, at.z, 0.0f, 0.0f)
+                    unicorn.setVelocity(Vec3d.ZERO)
+                    faceNorthOnGround(unicorn)
+                    unicorn.target = target
+                    return@runAtTick
+                }
+
+                // Out of the pose without ever having climbed: the run ended before mounting
+                // the step -- either it dazed on the lip and recoiled, or never reached it.
+                asserted = true
+                context.assertTrue(reachedRun, "the charge never reached its run")
+                context.assertTrue(
+                    !bouncedDuringRun,
+                    "a one-block step is not a wall: the charge must not daze on it",
+                )
+                context.assertTrue(
+                    climbed,
+                    "the unicorn never mounted the one-block step (started at feet y=" +
+                        "$startFloorY, step top y=$stepTopY): it failed to climb the lip",
+                )
+                context.complete()
+            }
+        }
+    }
+
+    /**
      * Stone under the whole run, and no barrier in front of it.
      *
      * The barrier is the point. `StructureTestUtil` encloses every gametest structure in
