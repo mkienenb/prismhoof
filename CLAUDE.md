@@ -153,6 +153,26 @@ that might disturb it — until the user says they are done looking. A backgroun
 crash without touching the running game. Only the user can drive to the state under
 test, and only the user can see it.
 
+That filter matches two things on **every** run here, neither of which is a fault, and
+both of which will otherwise be re-diagnosed each session:
+
+- `Narrator$InitializeException: Failed to load library flite`, with a suppressed
+  `IOException` naming `libflite.so` and dumping the entire classpath. Text-to-speech
+  has no native library on this box.
+- Four `ERROR ... No data fixer registered for <robot|stick_figure|unicorn|baby_unicorn>`
+  lines. Vanilla says this about any modded entity type.
+
+Grep the log with `grep -viE "flite|libflite|Narrator|text2speech|resource path"` before
+concluding anything threw. And note the converse: an exit code of 0 from `runClient` is
+the user quitting the game normally, not evidence that the thing under test looked right.
+
+When an effect is gated behind a random roll or a cooldown, forcing it to fire is a
+**working-tree edit that must be reverted before committing**. Mark each forced constant
+with a `// FORCED FOR TESTING` comment naming the value to restore, then `grep -rn
+"FORCED" src/main/kotlin/` before `git add`. Force the roll and leave the cooldown alone:
+zeroing both runs the next activation into the tail of the last one, which hides the
+start and end of the effect — usually the only part worth looking at.
+
 ## Verifying
 
 Render to `tmp/` and actually look at the image before claiming something works;
