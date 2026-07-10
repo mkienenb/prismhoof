@@ -128,6 +128,59 @@ class ChargeImpactGameTest : FabricGameTest {
         context.complete()
     }
 
+    /**
+     * A full-gallop hit launches its victim: it gains upward velocity and its
+     * `velocityModified` flag is set, so the tracker sends the throw to the client.
+     *
+     * The clamp *values* are not asserted here -- slice 3's gametest measures the actual
+     * fall damage and settles the disputed vertical clamp. This proves only the wiring the
+     * pure `ChargeLaunchSpec` cannot: that the strike writes velocity onto a live victim
+     * through `setVelocity` and raises the packet flag rather than leaving it flying only on
+     * the server. The unicorn is hand-driven and motionless, so its velocity is set to a full
+     * charge stride by hand -- the horn box is frozen at the tip and the victim sits in it,
+     * exactly as the damage test does, and the impact speed the launch scales by is that
+     * stride rather than the zero a frozen entity would otherwise read.
+     */
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+    fun aFullGallopHitLaunchesTheVictimUpAndFlagsTheThrow(context: TestContext) {
+        val unicorn = context.spawnEntity(RobotMod.UNICORN, BlockPos(1, 1, 1))
+        faceNorthOnGround(unicorn)
+        val target = context.spawnEntity(EntityType.ARMOR_STAND, BlockPos(1, 1, 1))
+        target.setPosition(unicorn.x, unicorn.y, unicorn.z + 8.0)
+        unicorn.target = target
+
+        val goal = ChargeAttackGoal(unicorn)
+        goal.start()
+        repeat(Charge.WINDUP_TICKS) { goal.tick() }
+
+        val box = unicorn.hornBox(1.0f)
+        val pig = context.spawnEntity(EntityType.PIG, BlockPos(1, 1, 1))
+        pig.setPosition(box.center.x, box.center.y - pig.height / 2.0, box.center.z)
+
+        // A pig has no knockback resistance, so it takes the full throw. Give the frozen
+        // unicorn a real charge stride along its +Z heading so the strike reads a full impact
+        // speed; `strikeHornBox` samples this before `run` rewrites it.
+        unicorn.setVelocity(0.0, unicorn.velocity.y, Charge.SPEED)
+
+        goal.tick()
+
+        context.assertTrue(
+            pig.velocity.y > 0.0,
+            "a launched victim gains upward velocity: y=${pig.velocity.y}",
+        )
+        context.assertTrue(
+            pig.velocityModified,
+            "the launch sets velocityModified so the tracker sends the throw to the client",
+        )
+        // Vertical exceeds horizontal, as the whole arc depends on: thrown up more than out.
+        val horizontal = Math.sqrt(pig.velocity.x * pig.velocity.x + pig.velocity.z * pig.velocity.z)
+        context.assertTrue(
+            pig.velocity.y > horizontal,
+            "the throw is vertical-dominant: y=${pig.velocity.y} horizontal=$horizontal",
+        )
+        context.complete()
+    }
+
     /** Yaw zero faces +Z. `canStart` reads bodyYaw, and requires the ground. */
     private fun faceNorthOnGround(unicorn: UnicornEntity) {
         unicorn.bodyYaw = 0.0f

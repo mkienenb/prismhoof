@@ -2,6 +2,7 @@ package org.gamenet.minecraft.robot.entity
 
 import net.minecraft.entity.LivingEntity
 import net.minecraft.entity.ai.goal.Goal
+import net.minecraft.entity.attribute.EntityAttributes
 import net.minecraft.sound.SoundEvents
 import net.minecraft.util.math.MathHelper
 import java.util.EnumSet
@@ -244,14 +245,48 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
         val box = entity.hornBox(1.0f)
         val amount = entity.attackProfile.chargeDamage
         val source = entity.damageSources.mobAttack(entity)
+        // The unicorn's actual horizontal speed at the tick of the hit -- read before `run`
+        // rewrites it to Charge.SPEED below. A glancing early hit (velocity not yet up to
+        // speed) shoves; a full-gallop hit launches. See ChargeLaunch.launchVelocity.
+        val velocity = entity.velocity
+        val impactSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z)
         val victims = entity.world.getEntitiesByClass(LivingEntity::class.java, box) {
             it !== entity
         }
         for (victim in victims) {
             if (hitSet.claim(victim.id, AttackExemption.isExempt(victim))) {
-                victim.damage(source, amount)
+                // Launch only if the hit registered. `damage` returns false when a shield or
+                // an invulnerability frame fully cancels it -- and a hit that dealt nothing
+                // throws nothing. A hit that landed but was merely reduced returns true, and
+                // still launches: the horn connected. The claim is spent either way, so a
+                // fully-blocked victim is not re-struck later in the same run.
+                if (victim.damage(source, amount)) {
+                    launch(victim, impactSpeed)
+                }
             }
         }
+    }
+
+    /**
+     * Throw [victim] along the charge heading, up more than out.
+     *
+     * `takeKnockback` cannot do this: it clamps the vertical component to 0.4, which buys a
+     * long slide and no arc. So the velocity is written directly with `setVelocity` (not
+     * `addVelocity`, or a falling victim's downward arc would eat the launch) and
+     * `velocityModified` is set -- the one of the two velocity flags that makes the tracker
+     * send the packet, without which mobs fly and players stand there. See [ChargeLaunch] for
+     * the geometry, and read the hoglin, which gets all of this right.
+     *
+     * Knockback resistance is applied by hand, in [ChargeLaunch.launchVelocity], because
+     * leaving `takeKnockback` means nothing applies it for us -- so an armored player is
+     * moved less. The heading is the snapshotted charge heading, so the throw is downrange
+     * and never back toward the unicorn.
+     */
+    private fun launch(victim: LivingEntity, impactSpeed: Double) {
+        val resistance = victim.getAttributeValue(EntityAttributes.GENERIC_KNOCKBACK_RESISTANCE)
+        val v = ChargeLaunch.launchVelocity(headingX, headingZ, impactSpeed, resistance)
+        victim.setVelocity(v.x, v.y, v.z)
+        victim.velocityModified = true
     }
 
     /** How a run stopped before its thirty ticks were up, if it did. */
