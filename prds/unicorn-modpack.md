@@ -895,6 +895,13 @@ path. Break, place, and transmute foci should not become accidental weapons; spa
 exists to make the first combat route playable while leaving later combat foci room to
 define richer builds.
 
+**Spark bolt is an early defense spell, not only an anchor key.** It damages hostile mobs
+generally, with bonus or required effectiveness against corrupted entities. By default in
+v1, it does not damage passive animals or other players. Neutral mobs, bosses, and future
+modded hostile categories need explicit rules before broad content expansion, but the first
+implementation should make spark bolt understandable as "small hostile-targeting horn
+damage" rather than a spell that only works on one bespoke enemy.
+
 **Spark bolt unlocks from a post-prism transmutation recipe.** After the onboarding prism
 is active, minor corrupted mobs become the first combat resource. The player transmutes a
 basic focus ingredient, ordinary early materials, and one small corruption shard or
@@ -1011,6 +1018,86 @@ ring and starve the first guardian. Bell shrines and hues may accelerate siege o
 important for later anchors, but they are not prerequisites for the first anchor's no-kill
 route.
 
+**Bell shrines are discovered village bells, not crafted infrastructure.** A shrine begins
+as a naturally generated village bell in a village-like point of interest. The player cannot
+pick it up, craft it, or relocate it into a base. The exploration lane therefore rewards
+finding the old world rather than extending the builder lane with another placeable colour
+source. Placed bells made through later crafting or loot are decoration unless explicitly
+converted by a future ritual.
+
+**Shrine candidates are detected from village structure and bell context.** A bell becomes
+eligible only when it belongs to a generated village or accepted abandoned-village variant,
+is outdoors or in an open central gathering space, and has not already been activated.
+Detection should prefer Minecraft's village/point-of-interest data where it is reliable,
+then validate nearby structure context with simple spatial checks: roads, meeting area,
+village blocks, and enough open space for a horse-sized player to approach. A lone bell in a
+loot chest, player base, or copied block palette must not become a free shrine.
+
+**The first shrine implementation uses abandoned existing villages rather than bespoke
+structures.** Villages in corrupted land should read as emptied, grey settlements: no active
+villager economy, no usable house interiors for unicorns, and no guaranteed loot loop. The
+bell square is the important space. Bespoke shrine ruins can be added later if natural
+village density, biome coverage, or readability is poor, but the first pass should answer
+whether repurposed villages carry the fantasy on their own.
+
+**Bell activation is a horn-and-bell channel from outside the doorway problem.** A
+horse-sized player activates a shrine by targeting the bell and holding a channel at close
+range from an outdoor approach. The horn rings the bell magically; the unicorn does not need
+hands, a rope, a GUI, or a human-sized interior. Taking damage, changing focus, explicit
+cancellation, or moving out of range cancels the channel. A cancelled activation spends no
+mana and leaves the shrine eligible.
+
+**Shrine activation costs attention, not rare materials.** The first exploration shrine
+costs a moderate amount of mana and no hue reagent. The cost should be high enough that
+arriving exhausted in the grey may require waiting, grazing, or retreating to colour, but
+low enough that discovery is the main achievement. Later shrine tiers or special village
+types may ask for a matching hue, but ordinary bell shrines are not collector gates.
+
+**Activated shrines create fixed colour sources.** A shrine adds a named, persistent,
+positive source at the bell square with a fixed radius and fixed colour depth. Unlike a
+prism, it does not grow over time, does not set respawn, does not accept hue feeding, and
+does not become storage or home infrastructure. Unlike a cleansed anchor, it does not remove
+a negative world scar. It is a landmark: found once, rung once, healed forever.
+
+**Shrine radius is wider than an onboarding prism but shallower than an anchor cleanse.**
+The target feel is a village-sized patch of colour: the square, roads, nearby fields, and
+some surrounding approach terrain, large enough to be visible from a hill and useful as a
+travel rest stop. It should not replace campaign prisms as a way to colour a base, and it
+should not make a cleansed anchor's regional restoration feel small. Exact radius and depth
+remain tuning values, but the ordering is fixed: onboarding prism < bell shrine < cleansed
+anchor for area consequence.
+
+**Shrine healing is vertically modest.** A bell shrine primarily heals the surface
+settlement and immediate approach. Its source should affect a limited vertical band around
+the village rather than drilling deep into caves beneath it. This keeps the exploration lane
+from solving the underground mana problem by accident. Deep work still belongs to bore
+spells and underground prisms.
+
+**Shrines are yellow-leaning without becoming hue faucets.** Bell shrines belong to the
+yellow theme of daylight, social spaces, and villages. Activation may award a small
+one-time yellow pigment chance or reveal a yellow-adjacent transmutation opportunity, but it
+must not become a repeatable pigment farm. The guaranteed reward is colour, a landmark, and
+travel utility; hue economy rules remain their own pass.
+
+**Shrines contribute to siege only through the colour field.** If a shrine's fixed source
+overlaps an anchor's visible siege ring, it helps starve the guardian exactly as any other
+healing source does. There is no separate "nearby shrine" counter and no special anchor
+shortcut. This preserves the rule that siege reads from healed coverage, while letting
+explorers matter by discovering useful terrain.
+
+**Activated shrines remain visibly rung landmarks.** After activation, the bell, square,
+and nearby village pieces should change state: colour returns, the bell gains a persistent
+glow or ribbon, and the village becomes a named source in debug/inspection tools. The bell
+should still be ringable for feedback or navigation flavour, but it must not create more
+sources, deepen the field repeatedly, or pay repeated rewards.
+
+**Shrine state is explicit saved world state.** The world persists shrine identity,
+activation state, source id, activation time, and optional reward payout state. The source
+list remains authoritative for healing, but shrine state must survive block/entity reloads
+and support debug repair if a bell is broken, regenerated, or migrated. Operators need
+commands to list shrine candidates, inspect activation, force activation/deactivation, and
+rebind a shrine to a replacement bell block.
+
 **Discovered anchors can starve while players are away.** Once the first anchor has been
 found or initialized, siege progress does not require a player to stand nearby. If the
 visible siege ring remains sufficiently healed, the starvation meter can advance over
@@ -1019,12 +1106,47 @@ source-field state and timestamps or checkpoints, not by constantly ticking ever
 Returning players need clear diegetic feedback if the guardian became dormant while they
 were away.
 
+**Anchor lifecycle is explicit saved state; siege coverage is derived.** The world should
+persist anchor identity, discovered or initialized state, guardian alive/killed/dormant
+state, starvation meter and timestamps, cleanse completion, reward unlocks, and which
+anchor is the guaranteed first-tier anchor. It should not persist a separate list of siege
+objects or placed contributors. Coverage comes from the colour-field/source model at the
+anchor ring. Debug or admin commands must be able to inspect and repair anchor state so a
+bad entity, block, or migration bug cannot strand campaign progression.
+
+**The first anchor is shared world progression.** The guaranteed first-tier anchor belongs
+to the world or LAN team, not to individual players. Any player can discover, fight, siege,
+or cleanse it, and cleansing it unlocks the crafting-grid focus recipe for the shared
+progression state. Individual players still craft and attune their own focus, and late
+joiners must be able to access the unlocked recipe without replaying a private tutorial
+anchor.
+
+**First-anchor debug commands are required.** Admin or debug tooling must be able to locate
+the guaranteed first anchor, inspect lifecycle state, force guardian state, reset the anchor,
+recompute siege coverage, spawn or despawn the guardian, and force or revoke the
+crafting-grid recipe unlock. These commands need permission gating, but they are part of the
+milestone rather than optional polish because anchor bugs can strand world progression.
+
+**First-anchor numbers are tuning ranges, not fixed PRD constants.** The design should name
+the fields and target feel: a short overland trip from the onboarding area, a slow pulse
+with a readable tell, a cleanse channel that fits between pulses when timed well, a siege
+duration that rewards patience without asking players to AFK, and guardian health that one
+spark-bolt user can finish. Exact radius, seconds, damage, coverage threshold, starvation
+rate, and mana costs should remain configurable tuning values validated in client play.
+
 **The first anchor is balanced solo first.** Guardian health, bolt cadence, siege threshold,
 starvation time, and cleanse channel length must all be completable by one player with the
 post-onboarding kit. Co-op should make the encounter faster and more forgiving through split
 attention, recovery, and rainbow cleanse acceleration, but it should not introduce a
 required mechanic for the first anchor. Later anchors can lean harder into co-op-specific
 pressure once the baseline loop is proven.
+
+**Full co-op rainbow is not a blocker for the first anchor.** The first anchor must be
+completable with the solo cleanse or solo beam path. If rainbow is implemented, it
+accelerates the cleanse and should respect the same guardian-resolved and pulse-interruption
+rules. If rainbow is not implemented yet, the anchor milestone still needs the integration
+hooks for channel acceleration, two-player interruption, and future rainbow validation, but
+the baseline anchor loop should not wait on the full co-op system.
 
 **First-anchor multiplayer scaling is light.** Guardian health and siege coverage
 thresholds stay fixed regardless of player count. With multiple players present, the
@@ -1277,6 +1399,134 @@ corrupted/healed visual boundary.
    ladders/vines/minecarts/rails/beds, and zero-mana hoof kick under normal survival
    pressure.
 
+### First anchor acceptance criteria
+
+The first anchor milestone is accepted only when a solo player can complete the first
+guaranteed ruined-portal anchor after the onboarding prism by either combat or siege, and a
+two-client server session can smoke-test shared state, synchronization, and co-op hooks.
+
+The session must demonstrate that the onboarding prism gives local in-world guidance to a
+reachable first-tier anchor; the anchor arena is a surface ruined portal with a readable
+clearing, one leash-bound portal warden, no minions, a visible siege ring, and a pulse rhythm
+with clear audiovisual tells; the anchor core rejects break, cleanse, explosion, and bypass
+attempts while the guardian is active; and player-placed cheese blocks near the core or
+tether visibly corrupt fast enough that terrain can help without solving the encounter.
+
+The combat route must demonstrate that a post-prism spark bolt focus can be unlocked through
+transmutation, using either a faster minor-corrupted-mob shard or a slower non-combat
+corruption crust/splinter source; spark bolt damages hostile mobs, is especially effective
+against corrupted entities, does not damage passive animals or players by default, and lets
+one player defeat the portal warden without swords, hand-held weapons, or passive guardian
+regeneration during active combat.
+
+The siege route must demonstrate that basic prisms alone can heal enough of the visible
+anchor ring to starve the guardian, that starvation progress is based on colour coverage
+rather than object counts, that progress can continue while players are away after the
+anchor is discovered, and that completed first-anchor dormancy is sticky until cleanse.
+Normal play feedback must be diegetic, while debug commands expose coverage percentage,
+starvation meter, dormancy state, and lifecycle state.
+
+The cleanse and reward flow must demonstrate that, once the guardian is killed or dormant,
+the anchor core can be cleansed by one uninterrupted solo channel timed between pulses; pulse
+interruption cancels the attempt without spending the full cleanse cost; co-op rainbow is
+not required but, if present, uses the same guardian-resolved and pulse-interruption hooks;
+the cleansed anchor removes its negative source, becomes a permanent positive regional
+colour source without respawn behaviour, remains an inert non-Nether landmark, and unlocks a
+shared crafting-grid focus recipe rather than directly granting a single focus.
+
+Persistence and recovery must demonstrate that anchor identity, first-anchor selection,
+guardian state, starvation state, cleanse completion, reward unlocks, and the resulting
+colour source survive server restart. Operator/debug commands must be able to locate the
+first anchor, inspect and repair state, force guardian state, reset the anchor, recompute
+coverage, spawn or despawn the guardian, and force or revoke the crafting-grid recipe
+unlock.
+
+### First anchor manual test script
+
+1. Complete the first-playable onboarding loop through onboarding prism activation.
+2. Confirm the onboarding prism gives local in-world guidance toward a reachable first-tier
+   ruined-portal anchor without opening a map, quest log, or global marker.
+3. Travel to the anchor and confirm the surface clearing, visible siege ring, leash-bound
+   portal warden, clear pulse tell, and inert protected anchor core are synchronized across
+   two clients.
+4. Attempt to break, explode, cleanse, or bypass the core while the guardian is active;
+   confirm rejection feedback and tether flare.
+5. Place blocks near the core/tether to create cover and to attempt cheese; confirm ordinary
+   terrain play remains possible at the edge while trivializing blocks rapidly corrupt.
+6. Gather a small corruption shard from a minor zombie-like corrupted mob and separately
+   gather one from a non-combat corruption crust or grey splinter.
+7. Transmute the spark bolt focus from the post-prism recipe and confirm the recipe does
+   not require shrines, hues, rare structures, Nether materials, or End materials.
+8. Use spark bolt on a hostile mob, a corrupted mob, a passive animal, and another player;
+   confirm the intended target rules, feedback, mana cost, and shard loop.
+9. Complete the combat route solo: fight the portal warden with spark bolt, confirm no
+   passive health regeneration during active combat, leave until it resets, then return and
+   defeat it.
+10. After guardian death, attempt the cleanse channel at a bad pulse timing and confirm the
+   pulse cancels the attempt without full cost; then time the channel correctly and cleanse
+   the anchor.
+11. Reset the anchor with debug commands, then complete the siege route without killing the
+   guardian: place enough basic prisms to heal the siege ring, inspect coverage/starvation
+   debug output, leave the area or restart/log off long enough for away progress, return, and
+   confirm sticky dormancy.
+12. Cleanse the dormant anchor and confirm the negative source is removed, a permanent
+   positive regional source is added, the portal remains inert, no respawn point is set, and
+   the crafting-grid focus recipe unlocks for shared world progression.
+13. Restart the server and confirm anchor lifecycle state, guardian resolved state,
+   dormancy/cleanse state, colour source data, inert portal state, and recipe unlock persist.
+14. Connect a second client or late joiner and confirm the shared recipe unlock is available
+   while each player still needs to craft and attune their own crafting-grid focus.
+15. If co-op rainbow exists, smoke-test that it accelerates the post-resolution cleanse while
+   respecting pulse interruption; if it does not exist, confirm the anchor exposes the debug
+   or integration hooks needed for later two-player validation.
+
+### Exploration shrine acceptance criteria
+
+The exploration shrine milestone is accepted only when a player can find an abandoned
+village in corrupted land, activate its bell from an outdoor horse-sized approach, and
+create a persistent fixed colour source that is mechanically distinct from a prism.
+
+The session must demonstrate that shrine candidates come from generated village context
+rather than player-placed bells; eligible bells are reachable without entering one-block
+houses; activation uses a cancellable horn-and-bell channel with clear audiovisual feedback;
+cancelled activation spends no mana and grants no reward; successful activation spends the
+configured mana cost, marks the shrine activated, and adds exactly one named source at the
+bell square.
+
+The healed result must demonstrate the intended role ordering: wider than an onboarding
+prism, smaller than a cleansed anchor, fixed rather than growing, surface-biased rather than
+deep-cave-cleansing, no respawn assignment, no storage behaviour, no hue feeding, and no
+repeatable reward. If the shrine overlaps an anchor siege ring, starvation contribution must
+come only from the resulting colour-field coverage.
+
+Persistence and recovery must demonstrate that shrine activation state, source id, optional
+one-time reward state, and debug inspection survive server restart. Operator/debug commands
+must be able to list candidates, inspect an activated shrine, force activation or
+deactivation, remove/rebuild its source, and rebind state to a replacement bell if world
+generation or block loss invalidates the original bell.
+
+### Exploration shrine manual test script
+
+1. Generate or locate a corrupted village with a candidate bell and confirm no player-placed
+   bell nearby is treated as a shrine.
+2. Approach the bell as a unicorn and confirm the route does not require entering a
+   one-block doorway or using a human interaction.
+3. Start shrine activation, then cancel it by moving away, changing focus, explicit cancel,
+   and taking damage; confirm no mana spend, no source creation, and clear feedback.
+4. Activate the shrine successfully from the outdoor approach and confirm the bell rings,
+   colour spreads from the square, mana is spent on completion, and the shrine cannot be
+   activated for a second source or repeat reward.
+5. Inspect the source with debug commands and confirm it is named, fixed-radius,
+   fixed-depth, non-growing, non-respawn, and surface-biased.
+6. Compare the healed footprint against an onboarding prism and a cleansed anchor test
+   source to confirm the intended size ordering.
+7. Place or initialize an anchor whose siege ring overlaps the shrine footprint; confirm
+   siege coverage changes only according to the healed field, with no shrine-count shortcut.
+8. Restart the server and confirm shrine state, source data, activated visuals, optional
+   reward state, and debug commands still agree across two clients.
+9. Break or replace the bell with operator tools in a test world, then use debug repair to
+   rebind or deactivate the shrine without corrupting the source list.
+
 ## Out of Scope
 
 **Morphing, shapeshifting, or any second player form.** No human form exists. Notably, a
@@ -1373,12 +1623,14 @@ The first-playable pass deliberately closes the bootstrap loop and leaves later 
 systems for their own design pass. The next PRD review should address these topics before
 implementation begins on their systems:
 
-- **Anchor progression.** Define the first playable anchor tier after the prism loop:
-  guardian arena shape, anchor pulse timing, combat route, siege route, dormancy rules, and
-  cleanse rewards.
-- **Bell shrines and exploration healing.** Decide how abandoned villages are detected,
-  how bell activation works for horse-sized players, what radius/depth a shrine heals, and
-  how shrines differ from basic prisms.
+- **Later anchor progression.** After the first-anchor milestone is played, define second
+  and later anchor tiers: deeper arenas, minions, faster or stranger pulse rhythms, unstable
+  dormancy, stronger siege requirements, guardian ability escalation, and how bell shrines,
+  hues, higher-tier prisms, and co-op rainbow become more important without invalidating the
+  first anchor's solo/no-kill baseline.
+- **Later shrine progression.** After basic bell shrines are played, decide whether special
+  village variants, bespoke shrine ruins, hue-gated shrines, or shrine-to-shrine navigation
+  are worth adding beyond the fixed village-bell landmark loop.
 - **Hue economy.** Turn the seven thematic hue sources into concrete item, loot, recipe,
   and prism-fuel rules, including redundancy requirements for bad world seeds.
 - **Higher-tier prisms.** Define beacon-pattern multiblocks, material tiers, hue feeding,
