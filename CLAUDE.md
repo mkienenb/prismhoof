@@ -66,7 +66,7 @@ A model only renders once three things are registered:
 - `EntityModelLayerRegistry.registerModelLayer(LAYER) { texturedModelData() }` and
   `EntityRendererRegistry.register(TYPE, ::Renderer)` in the **client** entrypoint.
 
-There is no spawn egg; put one in the world with `/summon robot:robot`.
+There is no spawn egg; put one in the world with `/summon prismhoof:robot`.
 
 ## Render layers
 
@@ -135,7 +135,7 @@ and `setAngles` is what actually runs. Keep the two in sync by hand.
 
 ## Texture
 
-`assets/robot/textures/entity/robot.png` is a **placeholder** — flat per-group hues,
+`assets/prismhoof/textures/entity/robot.png` is a **placeholder** — flat per-group hues,
 not real art. `models/gen_texture.py` regenerates it by importing `gen_model.py` and
 reading the same packed rects, so colours can never drift from the UVs. Replace it with
 hand-painted art, but keep painting *into* the generated rects.
@@ -156,7 +156,7 @@ Two paths, and they differ in what they prove:
 
 `modImplementation` does **not** bundle dependencies — the built jar has no nested jars.
 For Prism, drop Fabric API and fabric-language-kotlin into the instance's `mods/`
-alongside `robot-<version>.jar`, or the Kotlin entrypoint adapter won't resolve and the
+alongside `prismhoof-<version>.jar`, or the Kotlin entrypoint adapter won't resolve and the
 mod silently fails to load.
 
 `runClient` is **the user's session**, not a probe to be run and reaped. Launch it when

@@ -113,9 +113,9 @@ CONSTS = [
 ]
 
 SPEC = {
-    "package": "org.gamenet.minecraft.robot.client.model",
+    "package": "org.gamenet.minecraft.prismhoof.client.model",
     "class_name": "RobotModel",
-    "mod_id": "robot",
+    "mod_id": "prismhoof",
     "layer_path": "robot",
     "source": "robot.blend",
     "script": "models/gen_model.py",
@@ -123,7 +123,7 @@ SPEC = {
     "set_angles": SET_ANGLES,
     "consts": CONSTS,
     "out": ("/home/minecraft/Blender/src/main/kotlin/org/gamenet/minecraft"
-            "/robot/client/model/RobotModel.kt"),
+            "/prismhoof/client/model/RobotModel.kt"),
 }
 
 # Hue per group, so limbs read as distinct in a render.
@@ -136,7 +136,7 @@ HUES = {
     "legRight": 0.83,
 }
 
-TEXTURE_OUT = ("/home/minecraft/Blender/src/main/resources/assets/robot"
+TEXTURE_OUT = ("/home/minecraft/Blender/src/main/resources/assets/prismhoof"
                "/textures/entity/robot.png")
 
 

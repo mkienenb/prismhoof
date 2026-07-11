@@ -30,7 +30,7 @@ import bpy
 # not the resolution.
 SIZE = 32
 
-OUT = ("/home/minecraft/Blender/src/main/resources/assets/robot"
+OUT = ("/home/minecraft/Blender/src/main/resources/assets/prismhoof"
        "/textures/entity/daze_star.png")
 
 POINTS = 5

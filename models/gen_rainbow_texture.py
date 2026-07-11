@@ -35,7 +35,7 @@ import bpy
 WIDTH = 8
 HEIGHT = 64
 
-OUT = ("/home/minecraft/Blender/src/main/resources/assets/robot"
+OUT = ("/home/minecraft/Blender/src/main/resources/assets/prismhoof"
        "/textures/entity/rainbow.png")
 
 # Half-widths, as a fraction of the band's half-width, of the two gaussians.

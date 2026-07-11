@@ -556,22 +556,22 @@ CONSTS = [
 ]
 
 SPEC = {
-    "package": "org.gamenet.minecraft.robot.client.model",
+    "package": "org.gamenet.minecraft.prismhoof.client.model",
     "class_name": "UnicornModel",
-    "mod_id": "robot",
+    "mod_id": "prismhoof",
     "layer_path": "unicorn",
     # setAngles asks the entity how far into its rear it is.
-    "entity_bound": "org.gamenet.minecraft.robot.entity.HornedEntity",
+    "entity_bound": "org.gamenet.minecraft.prismhoof.entity.HornedEntity",
     # The hock angle is an arccos of the sink; MathHelper has no acos. Charge owns
     # the gallop's clock, which setAngles reads and never derives.
-    "imports": ["kotlin.math.acos", "org.gamenet.minecraft.robot.entity.Charge"],
+    "imports": ["kotlin.math.acos", "org.gamenet.minecraft.prismhoof.entity.Charge"],
     "source": "models/unicorn.blend (previewed) and the box spec",
     "script": "models/gen_unicorn_model.py",
     "tex_w": TEX_W,
     "set_angles": SET_ANGLES,
     "consts": CONSTS,
     "out": ("/home/minecraft/Blender/src/main/kotlin/org/gamenet/minecraft"
-            "/robot/client/model/UnicornModel.kt"),
+            "/prismhoof/client/model/UnicornModel.kt"),
 }
 
 # Pale coat, pink mane and tail, gold horn, violet hooves. A per-box entry
@@ -612,7 +612,7 @@ HUES = {
 
 PAINT = {"sat": 0.12, "light_sat": 0.06, "v_base": 0.82, "v_span": 0.08}
 
-TEXTURE_OUT = ("/home/minecraft/Blender/src/main/resources/assets/robot"
+TEXTURE_OUT = ("/home/minecraft/Blender/src/main/resources/assets/prismhoof"
                "/textures/entity/unicorn.png")
 
 

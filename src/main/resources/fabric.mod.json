@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "id": "robot",
+  "id": "prismhoof",
   "version": "${version}",
-  "name": "Robot",
+  "name": "PrismHoof",
   "description": "Minecraft entity models authored in Blender, compiled to Fabric mod source.",
   "authors": ["Mike Kienenberger"],
   "license": "All-Rights-Reserved",
@@ -11,23 +11,23 @@
     "main": [
       {
         "adapter": "kotlin",
-        "value": "org.gamenet.minecraft.robot.RobotMod"
+        "value": "org.gamenet.minecraft.prismhoof.PrismHoofMod"
       }
     ],
     "client": [
       {
         "adapter": "kotlin",
-        "value": "org.gamenet.minecraft.robot.client.RobotModClient"
+        "value": "org.gamenet.minecraft.prismhoof.client.PrismHoofModClient"
       }
     ],
     "fabric-gametest": [
-      "org.gamenet.minecraft.robot.gametest.PoseGameTest",
-      "org.gamenet.minecraft.robot.gametest.ChargeGameTest",
-      "org.gamenet.minecraft.robot.gametest.ChargeImpactGameTest",
-      "org.gamenet.minecraft.robot.gametest.ChargeLineGameTest",
-      "org.gamenet.minecraft.robot.gametest.RepositionGameTest",
-      "org.gamenet.minecraft.robot.gametest.OutrunGameTest",
-      "org.gamenet.minecraft.robot.gametest.RetreatLeadGameTest"
+      "org.gamenet.minecraft.prismhoof.gametest.PoseGameTest",
+      "org.gamenet.minecraft.prismhoof.gametest.ChargeGameTest",
+      "org.gamenet.minecraft.prismhoof.gametest.ChargeImpactGameTest",
+      "org.gamenet.minecraft.prismhoof.gametest.ChargeLineGameTest",
+      "org.gamenet.minecraft.prismhoof.gametest.RepositionGameTest",
+      "org.gamenet.minecraft.prismhoof.gametest.OutrunGameTest",
+      "org.gamenet.minecraft.prismhoof.gametest.RetreatLeadGameTest"
     ]
   },
   "depends": {

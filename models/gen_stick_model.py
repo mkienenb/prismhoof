@@ -217,9 +217,9 @@ CONSTS = [
 ]
 
 SPEC = {
-    "package": "org.gamenet.minecraft.robot.client.model",
+    "package": "org.gamenet.minecraft.prismhoof.client.model",
     "class_name": "StickFigureModel",
-    "mod_id": "robot",
+    "mod_id": "prismhoof",
     "layer_path": "stick_figure",
     "source": "models/stick_figure.blend (previewed) and the box spec",
     "script": "models/gen_stick_model.py",
@@ -227,7 +227,7 @@ SPEC = {
     "set_angles": SET_ANGLES,
     "consts": CONSTS,
     "out": ("/home/minecraft/Blender/src/main/kotlin/org/gamenet/minecraft"
-            "/robot/client/model/StickFigureModel.kt"),
+            "/prismhoof/client/model/StickFigureModel.kt"),
 }
 
 # Wood, not ink: everything sits in the orange-brown band, with the torso
@@ -243,7 +243,7 @@ HUES = {
 
 PAINT = {"sat": 0.62, "light_sat": 0.48, "v_base": 0.34, "v_span": 0.20}
 
-TEXTURE_OUT = ("/home/minecraft/Blender/src/main/resources/assets/robot"
+TEXTURE_OUT = ("/home/minecraft/Blender/src/main/resources/assets/prismhoof"
                "/textures/entity/stick_figure.png")
 
 
