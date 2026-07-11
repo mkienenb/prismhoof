@@ -58,3 +58,13 @@ horn through a full charge and satisfy yourself that it is where the horn is.
 - Any player-facing visualization. This is a developer aid.
 
 ## Learnings
+
+- The runtime debug overlay (`HornBoxDebugRenderer`) was **removed after Phase 4
+  (`charge-impact`) in-client validation** as no longer needed. It served its purpose —
+  the horn box was watched travelling down the horn through a full charge and confirmed to
+  sit on the tip. The acceptance criteria above stay checked because the overlay was
+  genuinely built and used. What remains is the shared `hornTip()` / pivot-and-tilt helper
+  the overlay exercised, which is still the single source of the damage volume for the real
+  charge attack (`chargeHornBox`). The renderer-agreement gametest that pinned "drawn box ==
+  damage box" was removed with the overlay; `HornBoxSpec` (Kotest) continues to cover the
+  box geometry.
