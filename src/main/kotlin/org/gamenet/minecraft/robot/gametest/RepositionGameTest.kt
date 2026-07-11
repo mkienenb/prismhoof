@@ -86,14 +86,16 @@ class RepositionGameTest : FabricGameTest {
                 if (tick >= 210L) {
                     asserted = true
                     // Clear of the 6-block minimum -- an escape into charge range, not a step
-                    // that leaves the unicorn to be hit again. The retreat aims back to 11.5 at
-                    // the *calmed* speed 1.2 (down from 1.7, effective 0.48 x 1.2 = 0.576);
-                    // against this teleported closer it peaks ~7.3-7.6. A hand-teleported target
+                    // that leaves the unicorn to be hit again. The retreat aims back to 14.5 (a
+                    // standoff that now deliberately overshoots CHARGE_MAX_RANGE) at the *calmed*
+                    // speed 1.2 (effective 0.48 x 1.2 = 0.576); against this teleported closer it
+                    // opens a wider gap than the old 11.5 base did. A hand-teleported target
                     // carries no engine velocity, so the velocity-aware lead is inert here --
                     // this pins the base retreat geometry, and the live-velocity behaviour is
-                    // proven separately in `RetreatLeadGameTest`. The stub this replaced shuffled
-                    // to 4.7 and was overrun; the +0.75 line sits well clear of that with margin
-                    // under the calmed retreat's actual reach.
+                    // proven separately in `RetreatLeadGameTest`. The assertion is a floor: the
+                    // stub this replaced shuffled to 4.7 and was overrun, so +0.75 over the
+                    // 6-block minimum already distinguishes an escape from a shuffle, and the
+                    // larger standoff only widens the margin.
                     context.assertTrue(
                         maxRange >= AttackSelector.CHARGE_MIN_RANGE + 0.75,
                         "the target closed at $CREEP/tick and the unicorn only ever opened the " +

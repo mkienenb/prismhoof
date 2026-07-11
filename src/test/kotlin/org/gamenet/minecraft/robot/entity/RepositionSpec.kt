@@ -42,10 +42,14 @@ class RepositionSpec : ShouldSpec({
             }
         }
 
-        should("not overshoot the charge maximum against a stationary target") {
+        should("stand off a few blocks past charge range against a stationary target") {
+            // The standoff deliberately overshoots CHARGE_MAX_RANGE now (a pursuer closes the
+            // last bit on its own) -- but only by a few blocks, never out to the velocity cap.
             val target = Vec3d(0.0, 0.0, 5.0)
             val dest = RepositionGoal.retreatDestination(Vec3d(0.0, 0.0, 0.0), target, still)
-            rangeToTarget(dest, target) shouldBeLessThanOrEqual AttackSelector.CHARGE_MAX_RANGE
+            val range = rangeToTarget(dest, target)
+            range shouldBeGreaterThanOrEqual AttackSelector.CHARGE_MAX_RANGE
+            range shouldBeLessThanOrEqual AttackSelector.CHARGE_MAX_RANGE + 3.0
         }
 
         should("retreat straight back along the current bearing, keeping the target ahead") {

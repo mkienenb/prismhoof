@@ -145,16 +145,22 @@ class RepositionGoal(private val entity: HornedEntity) : Goal() {
         }
 
         /**
-         * How far back a retreat aims, measured from the target. **11.5, up from 9.0.**
+         * How far back a retreat aims, measured from the target. **14.5, up from 11.5.**
          *
-         * The in-client complaint was that the unicorn backed away too little and kept getting
-         * caught inside melee range. Standing off at 11.5 (rather than the old 9) buys more
-         * breathing room while staying inside the charge band -- it is deliberately below
-         * [AttackSelector.CHARGE_MAX_RANGE] = 12, so the retreat still ends with the target in
-         * charge range rather than sitting on the boundary or overshooting out of it and having
-         * to close back in.
+         * Bumped a further ~3 blocks on in-client feel: 11.5 still left the unicorn caught too
+         * close. A retreat only fires once the target is inside [AttackSelector.CHARGE_MIN_RANGE]
+         * (6), and a pursuer then eats the gap back down before the next one, so the *felt*
+         * standoff was well under the aimed range.
+         *
+         * 14.5 deliberately overshoots [AttackSelector.CHARGE_MAX_RANGE] (12) -- a reversal of the
+         * old "keep the retreat inside charge range" rule. A pursuing target (the common case)
+         * closes that last ~2.5 blocks into charge range on its own, so the unicorn waits at a
+         * comfortable distance and charges as the target arrives rather than backing only to the
+         * edge of melee. Against an idle target, [RepositionGoal.tick]'s `range > CHARGE_MAX_RANGE`
+         * branch walks it back in until a charge is legal; that brief approach is the price of the
+         * larger standoff, and it reads as a predator holding ground, not fleeing.
          */
-        const val RETREAT_TARGET_RANGE = 11.5
+        const val RETREAT_TARGET_RANGE = 14.5
 
         /**
          * How many ticks of the target's closing speed the retreat aim leads by. Sized to the
@@ -168,11 +174,12 @@ class RepositionGoal(private val entity: HornedEntity) : Goal() {
 
         /**
          * Cap on the velocity-led range, so a very fast closing target cannot fling the aim out
-         * to the horizon and turn a back-away into a bolt. 16 sits a few blocks past the base
-         * [RETREAT_TARGET_RANGE] and past [AttackSelector.CHARGE_MAX_RANGE], leaving the lead
-         * room to matter against a real pursuer while still bounding it.
+         * to the horizon and turn a back-away into a bolt. 19 sits ~4.5 blocks past the base
+         * [RETREAT_TARGET_RANGE] (14.5) -- the same headroom the cap gave the old 11.5 base -- so
+         * the lead still matters against a real pursuer (a baby zombie's ~0.345/tick closing leads
+         * to ~18, just under) while still bounding it.
          */
-        const val RETREAT_MAX_RANGE = 16.0
+        const val RETREAT_MAX_RANGE = 19.0
 
         /** A walk. Closing at a run would carry the unicorn straight through its band. */
         const val APPROACH_SPEED = 1.0

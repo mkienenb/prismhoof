@@ -82,9 +82,10 @@ class RetreatLeadGameTest : FabricGameTest {
                         "the pursuing baby zombie died before the test could conclude",
                     )
                     // Comfortably clear of the 6-block minimum against a real, live-velocity
-                    // closing pursuer: the calmed-speed retreat out-distances a baby zombie and
-                    // ends in charge range, reaching ~9. The +1.75 line leaves >1 block of
-                    // margin under that observed peak.
+                    // closing pursuer: the calmed-speed retreat out-distances a baby zombie. With
+                    // the standoff now aimed at 14.5 (past CHARGE_MAX_RANGE, plus the velocity
+                    // lead) the gap opens wider than the ~9 the old 11.5 base reached. The +1.75
+                    // line is a floor with ample margin under that.
                     context.assertTrue(
                         maxRange >= AttackSelector.CHARGE_MIN_RANGE + 1.75,
                         "against a live-velocity baby zombie the unicorn only ever opened the gap " +
