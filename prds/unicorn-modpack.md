@@ -858,6 +858,18 @@ The siege route makes the builder, explorer, and collector lanes into siege weap
 the fighter's objective. The five lanes are not five parallel progressions — they are five
 ways to apply pressure to the same thing.
 
+**In v1 the siege is powered by basic-prism colour field alone.** The full-campaign phrasing
+above — "prisms, shrines, and hues" — describes the eventual siege. Narrow v1 defers the hue
+economy and treats shrines as pre-placed exploration landmarks, not deployable siege tools,
+so the v1 siege weapon a solo player actually holds is the colour field they raise by ringing
+the anchor with onboarding/basic prisms. Colour field from a nearby exploration shrine
+contributes passively if the anchor happens to sit within its reach, but the player cannot
+place or feed shrines, and hue feeding and campaign prism multiblocks are out of the v1 siege
+loop entirely. The guardian's starve condition is therefore defined in v1 as a single
+quantity — colour-field coverage around the anchor — which is what the automated siege-
+coverage tests assert and what keeps "completable solo by siege" honest against the deferred
+hue economy.
+
 **The first post-prism anchor is a surface ruined portal with a small clearing arena.** It
 uses one guardian, no minions, and a deliberately slow pulse rhythm. The site should be
 close enough to reach after the onboarding prism, but far enough that extending colour
@@ -1257,6 +1269,14 @@ a design whose stated rule is to have none.
 death cairns, death-corruption, and cleanse-to-recover arrive after the core healing field
 is proven.
 
+**The mouth-slot carried item drops on death (v1).** The mouth slot is the handless
+creature's hands, and its contents are ordinary carried items, not a privileged keep slot. On
+death it drops with the rest of the inventory under vanilla death-drop rules rather than
+surviving respawn, so v1 adds no keep-inventory carve-out. This is deliberately distinct from
+disconnect: on disconnect nothing is lost and the carried item rides along with the player's
+persisted mouth-slot state, whereas death is an actual loss event and applies vanilla loss
+semantics.
+
 **Death corrupts a radius, attenuated by the colour depth already present.** Deep colour
 absorbs it; frontier colour is reclaimed by the grey. Home is safe without any "is this a
 base?" check. Respawn is at the last prism; a later spell sets a respawn point anywhere.
@@ -1326,6 +1346,33 @@ means every participant runs identical builds, so exact equality is the whole co
 Rejection returns a named-mismatch disconnect message identifying which check failed (missing
 mod id, mod version mismatch, or unicorn protocol/content mismatch). This is a deterministic
 contract and is covered by automated tests (accept-on-match, reject-on-each-failure-mode).
+
+**Extras are allowed, not policed (v1).** The handshake enforces only the required-mod list
+and the unicorn protocol/content version. A client running additional mods not on that list
+— a client-side minimap, an accessibility overlay, a shaderpack — is not rejected for the
+extras alone. Those additions are unsupported, meaning the pack makes no promise they work
+and offers no help if they break, but they cannot desync shared progression as long as they
+do not touch the enforced protocol, so v1 tolerates them rather than trying to police every
+client. This keeps rejection reserved for the mismatches that actually corrupt shared state.
+
+**The server is authoritative for all gameplay outcomes; the client only presents (v1).**
+Corruption and colour are already server-authoritative; v1 extends the same rule to the rest
+of the runtime contract. Mana totals, spell success and failure, mouth-slot contents, focus
+selection, and prism/anchor/shrine lifecycle transitions are decided on the server. The
+client may predict motion and play immediate audiovisual tells for responsiveness, but it
+never owns an outcome: a predicted cast that the server rejects (insufficient mana, invalid
+target, wrong lifecycle state) is reconciled to the server's result. This is what makes the
+best-effort two-client sync tests meaningful and keeps a mispredicting or modified client
+from diverging shared state.
+
+**Disconnect resolves to a safe server state; reconnect rebuilds from the server (v1).** A
+client that drops mid-action does not leave partial effects: any in-progress channel or cast
+is cancelled server-side with no half-applied result, and the player's mouth-slot contents
+persist with them through the versioned persistence path rather than dropping into the world.
+On reconnect the client reconstructs current shared state — corruption field, anchor and
+shrine lifecycle, recipe unlocks, its own mana and mouth-slot state — from the authoritative
+server, so a reconnecting player always sees the world as it actually is, not as it was when
+they left.
 
 **Beyond Sodium, Lithium, Fabric API and the Kotlin adapter, no third-party mods in v1.**
 
@@ -1583,13 +1630,18 @@ Automated tests are required wherever v1 behavior can be made deterministic and 
 run repeatedly. At minimum this covers source-field math, transmutation matching, versioned
 persistence codecs, anchor lifecycle transitions, config validation, and any client/server
 state sync that can be exercised without subjective visual judgment. Dedicated-server
-startup and protocol/content mismatch rejection need automated smoke coverage. Where the
-harness can support it, automated two-client sync tests should cover mouth-slot state, mana
-state, focus selection, prism activation, anchor lifecycle state, shrine activation state,
-and recipe unlock visibility. Persistence round-trip tests must cover prisms, anchors,
+startup and protocol/content mismatch rejection need automated smoke coverage. Automated
+two-client sync tests are best-effort in v1, not a release gate: where the harness supports
+them they should cover mouth-slot state, mana state, focus selection, prism activation,
+anchor lifecycle state, shrine activation state, and recipe unlock visibility, but the
+two-client manual scripts remain the actual gate for cross-client behavior. Persistence
+round-trip tests must cover prisms, anchors,
 shrines, recipe unlocks, player attunement state, and mouth-slot state. Automated renderer
 smoke checks, such as screenshot or pixel checks that a grey/healed boundary renders and
-updates under Sodium, are required if practical in the test environment. Manual gates remain
+updates under Sodium, are best-effort in v1, not a release gate: they can prove the tint
+changes across the boundary but cannot judge readability, so where the harness supports them
+they act as a regression tripwire only, and the manual Sodium gate remains the real blocker.
+Manual gates remain
 for irreducible client validation: renderer readability under Sodium, camera/body feel,
 animation legibility, audio/visual timing, and two-client play flow.
 
@@ -1608,11 +1660,21 @@ V1 includes:
 - No active villager economy in v1 corrupted villages; shrine villages are landmarks and
   healing sites, not trading hubs.
 - Operator/debug repair tools for corruption sources, prisms, anchors, first-anchor
-  guidance state, shrines, protocol mismatch, and recipe unlock state.
+  guidance state, shrines, protocol mismatch, recipe unlock state, and an explicit reset for
+  persisted state whose declared shape a build cannot load.
 - Basic data versioning for persisted v1 state: corruption sources, lattice cache version,
   prisms, anchors, shrines, recipe unlocks, player attunement state, and mouth-slot state.
   LAN v1 does not promise full automatic migration across breaking builds, but saved data
-  must declare its shape.
+  must declare its shape. The read-side rule splits derived state from authoritative state.
+  Derived cache state, such as the lattice cache, is regenerated silently from its sources on
+  any shape or cache-version mismatch, since it is disposable by definition. Authoritative
+  progression state, such as anchor lifecycle, prisms, shrines, recipe unlocks, player
+  attunement, and mouth-slot state, fails loud rather than silently: on a shape it cannot
+  handle the whole server refuses to start and logs a clear version-mismatch error instead of
+  booting with an authoritative slice missing, which would let a group play on top of a hole
+  and diverge shared progression. An explicit operator/debug command is the only
+  path to reset mismatched authoritative state to defaults, so destructive recovery is always
+  a deliberate admin choice.
 - Dedicated server support as the v1 acceptance target, validated with two connected
   clients. Integrated LAN hosting may work, but it is not the primary validation path.
 - LAN-only packaging with pinned versions for Fabric API, Kotlin adapter, Sodium, Lithium,
