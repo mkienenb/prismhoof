@@ -1,1 +1,0 @@
-../non-work-agent-files/projects/minecraft-unicorns/CLAUDE.md
