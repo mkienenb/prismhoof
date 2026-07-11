@@ -130,8 +130,17 @@ class RepositionGoal(private val entity: HornedEntity) : Goal() {
             )
         }
 
-        /** The middle of the charge band (6..12). One retreat lands here, ready to charge. */
-        const val RETREAT_TARGET_RANGE = 9.0
+        /**
+         * How far back a retreat aims, measured from the target. **11.0, up from 9.0.**
+         *
+         * The in-client complaint was that the unicorn backed away too little and kept getting
+         * caught inside melee range. Standing off at 11 (rather than the old 9) buys two more
+         * blocks of breathing room while staying inside the charge band -- it is capped at, and
+         * deliberately below, [AttackSelector.CHARGE_MAX_RANGE] = 12, so the retreat still ends
+         * with the target in charge range rather than overshooting out of it and having to close
+         * back in.
+         */
+        const val RETREAT_TARGET_RANGE = 11.0
 
         /** A walk. Closing at a run would carry the unicorn straight through its band. */
         const val APPROACH_SPEED = 1.0
@@ -141,7 +150,7 @@ class RepositionGoal(private val entity: HornedEntity) : Goal() {
          * target walking straight in; the fixed destination stops it on arrival, so the
          * extra speed only reaches charge range sooner, it does not overshoot.
          */
-        const val RETREAT_SPEED = 1.6
+        const val RETREAT_SPEED = 1.8
 
         const val LOOK_DEGREES_PER_TICK = 30.0f
         const val REPATH_INTERVAL_TICKS = 10

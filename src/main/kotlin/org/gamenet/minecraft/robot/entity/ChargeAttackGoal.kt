@@ -459,14 +459,22 @@ class ChargeAttackGoal(private val entity: HornedEntity) : Goal() {
          * back on the unicorn hard enough to drop its measured advance under [STALL_SPEED],
          * and [stalled] -- which cannot tell that jostle from a wall the collision flag
          * missed -- ends the run one victim in. So a strike suspends the detector for this
-         * many ticks; each further gore refreshes it, so a run that keeps connecting never
-         * stalls, while a run that stops connecting is back under the detector within this
-         * window. Eight ticks: long enough to bridge the two-to-four ticks between mobs a
-         * block or two apart at [Charge.SPEED], short enough that a genuine stall after the
-         * last hit still ends the run well inside the recovery it earns. A wall is untouched
-         * by any of this -- `horizontalCollision` is tested ahead of [stalled] in [runEnds].
+         * many ticks; each further gore refreshes it (see [strikeHornBox], which re-arms it on
+         * every fresh claim), so a run that keeps connecting never stalls, while a run that stops
+         * connecting is back under the detector within this window.
+         *
+         * **Twenty ticks, up from eight.** In-client the skewer "worked once on three": eight ticks
+         * bridges mobs a block or two apart in the clean case, but a real line is not evenly
+         * spaced -- victim #1 launched into #2 crams the lane, the whole knot drifts, and the gap
+         * before the horn reaches the next live body can run past eight ticks even though the run
+         * is still plowing. Twenty ticks spans essentially the whole thirty-tick run once any gore
+         * has landed, so a charge that connects at all carries through the full line; a run that
+         * never connects (no gore, no re-arm) is unaffected and stalls exactly as before. This is
+         * the width of the post-strike blind spot, not a floor on recovery: a wall is untouched by
+         * any of it -- `horizontalCollision` is tested ahead of [stalled] in [runEnds] and ends the
+         * run (and dazes) on the spot regardless of grace.
          */
-        const val STALL_STRIKE_GRACE = 8
+        const val STALL_STRIKE_GRACE = 20
 
         /** Horizontal velocity retained per recovery tick: fifteen of these ≈ a stop. */
         const val SKID_FRICTION = 0.80

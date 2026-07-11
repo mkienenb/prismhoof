@@ -86,12 +86,13 @@ class RepositionGameTest : FabricGameTest {
                 if (tick >= 210L) {
                     asserted = true
                     // Comfortably clear of the 6-block minimum -- an escape into charge
-                    // range, not a step that leaves the unicorn to be hit again. The fix
-                    // aims straight back to the middle of the band (9) and peaked at 7.2
-                    // against this closing target; the stub it replaced shuffled to 4.7 and
-                    // was overrun. The 6.5 line sits in that gap with room on both sides.
+                    // range, not a step that leaves the unicorn to be hit again. The retreat
+                    // now aims back to 11 (up from 9) at speed 1.8 (up from 1.6), so against
+                    // this closing target it peaks well past where the old 9-block aim did
+                    // (~7.2); the stub it replaced shuffled to 4.7 and was overrun. The
+                    // +1.75 line pins the larger standoff and still leaves room on both sides.
                     context.assertTrue(
-                        maxRange >= AttackSelector.CHARGE_MIN_RANGE + 0.5,
+                        maxRange >= AttackSelector.CHARGE_MIN_RANGE + 1.75,
                         "the target closed at $CREEP/tick and the unicorn only ever opened the " +
                             "gap to $maxRange; it must back clear of the " +
                             "${AttackSelector.CHARGE_MIN_RANGE}-block dead band into charge range, " +

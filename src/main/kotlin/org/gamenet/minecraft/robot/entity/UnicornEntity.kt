@@ -173,10 +173,22 @@ class UnicornEntity(type: EntityType<out UnicornEntity>, world: World) :
          * it. Two hits' worth of headroom over the thing it hunts is the floor for that to
          * read as a fight the unicorn wins.
          */
+        /**
+         * The adult amble, and the charge is deliberately not a multiple of it; see [Charge.SPEED].
+         *
+         * **0.48, up from 0.35.** A baby zombie runs an effective ~0.345 -- the adult zombie's
+         * 0.23 lifted by the +50% baby speed modifier -- so at 0.35 the unicorn was a near-tie
+         * with the thing chasing it and could never shake one: the in-client playtest had a foal-
+         * sized undead riding its heels indefinitely. 0.48 is a clear margin (~0.135 over the baby
+         * zombie), enough to open the gap on open ground rather than merely hold it. Named so the
+         * outrun arithmetic (`OutrunSpec`) can pin the margin without bootstrapping a world.
+         */
+        const val ADULT_MOVEMENT_SPEED = 0.48
+
         fun createUnicornAttributes(): DefaultAttributeContainer.Builder =
             MobEntity.createMobAttributes()
                 .add(EntityAttributes.GENERIC_MAX_HEALTH, 40.0)
-                .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, 0.35)
+                .add(EntityAttributes.GENERIC_MOVEMENT_SPEED, ADULT_MOVEMENT_SPEED)
                 .add(EntityAttributes.GENERIC_ATTACK_DAMAGE, 6.0)
                 // A horse's step height, not a zombie's. The default 0.6 makes a single
                 // one-block lip register as a frontal collision: `LivingEntity.travel` cannot
