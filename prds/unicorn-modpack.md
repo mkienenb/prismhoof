@@ -1364,7 +1364,8 @@ It includes:
 
 - Always-unicorn player rendering, horse-sized hitbox, modest unicorn movement, basic
   third-person camera framing, and minimal first-person body cues.
-- Locked attunement hotbar for foci only.
+- Locked attunement hotbar for spell foci. Baubles are future-compatible slot content, not
+  v1 accepted items.
 - Suppressed vanilla held-item rendering.
 - Hoof breaking for the narrow `hoof_breakable` tag, with normal drops and a short
   windup/cooldown.
@@ -1536,8 +1537,8 @@ bell square.
 
 The healed result must demonstrate the intended role ordering: wider than an onboarding
 prism, smaller than a cleansed anchor, fixed rather than growing, surface-biased rather than
-deep-cave-cleansing, no respawn assignment, no storage behaviour, no hue feeding, and no
-repeatable reward. If the shrine overlaps an anchor siege ring, starvation contribution must
+deep-cave-cleansing, no respawn assignment, no storage behaviour, no hue feeding, no
+pigment reward, and no repeatable reward. If the shrine overlaps an anchor siege ring, starvation contribution must
 come only from the resulting colour-field coverage.
 
 Persistence and recovery must demonstrate that shrine activation state, source id, and debug
@@ -1574,6 +1575,24 @@ V1 is narrow. It is the first coherent LAN-playable release, not the full campai
 ships only the systems needed to prove the unicorn body, the no-hands interaction model,
 the corruption field, one campaign anchor, and one exploration shrine.
 
+The first-playable, first-anchor, and exploration-shrine manual test scripts are v1 release
+gates. If any required step fails in the intended dedicated-server pack with two connected
+clients, v1 is not ready.
+
+Automated tests are required wherever v1 behavior can be made deterministic and practical to
+run repeatedly. At minimum this covers source-field math, transmutation matching, versioned
+persistence codecs, anchor lifecycle transitions, config validation, and any client/server
+state sync that can be exercised without subjective visual judgment. Dedicated-server
+startup and protocol/content mismatch rejection need automated smoke coverage. Where the
+harness can support it, automated two-client sync tests should cover mouth-slot state, mana
+state, focus selection, prism activation, anchor lifecycle state, shrine activation state,
+and recipe unlock visibility. Persistence round-trip tests must cover prisms, anchors,
+shrines, recipe unlocks, player attunement state, and mouth-slot state. Automated renderer
+smoke checks, such as screenshot or pixel checks that a grey/healed boundary renders and
+updates under Sodium, are required if practical in the test environment. Manual gates remain
+for irreducible client validation: renderer readability under Sodium, camera/body feel,
+animation legibility, audio/visual timing, and two-client play flow.
+
 V1 includes:
 
 - The full first playable milestone and its acceptance criteria.
@@ -1582,11 +1601,35 @@ V1 includes:
   for the first anchor.
 - First-anchor cleansing as shared world progression.
 - The shared crafting-grid focus recipe unlock from first-anchor cleansing.
+- Late-joiner support for core v1 progression: new players spawn with the starter
+  transmute focus, inherit shared recipe unlocks, and can recreate starter foci through
+  transmutation without operator help.
 - Exploration bell shrines in generated abandoned villages.
-- Operator/debug repair tools for corruption sources, prisms, anchors, shrines, protocol
-  mismatch, and recipe unlock state.
+- No active villager economy in v1 corrupted villages; shrine villages are landmarks and
+  healing sites, not trading hubs.
+- Operator/debug repair tools for corruption sources, prisms, anchors, first-anchor
+  guidance state, shrines, protocol mismatch, and recipe unlock state.
+- Basic data versioning for persisted v1 state: corruption sources, lattice cache version,
+  prisms, anchors, shrines, recipe unlocks, player attunement state, and mouth-slot state.
+  LAN v1 does not promise full automatic migration across breaking builds, but saved data
+  must declare its shape.
+- Dedicated server support as the v1 acceptance target, validated with two connected
+  clients. Integrated LAN hosting may work, but it is not the primary validation path.
 - LAN-only packaging with pinned versions for Fabric API, Kotlin adapter, Sodium, Lithium,
   and the unicorn mod, distributed through a shared filesystem or local git service.
+- LAN admin notes covering install/run steps, protocol mismatch diagnosis, operator repair
+  commands, and intentional constraints such as the horse-sized hitbox and disabled
+  hand-based verbs.
+- Basic redundant feedback for gameplay-critical states: spell failure reasons, anchor
+  pulse timing, channel cancellation, low mana, shrine activation, and prism activation must
+  not be visual-only. Full accessibility settings are post-v1.
+- Normal Minecraft keybinding entries for v1 actions such as mouth pickup/drop, rest,
+  explicit channel cancellation, and debug-only test actions where relevant.
+- Configurable v1 tuning values: datapack JSON for content shape such as transmutation
+  recipes, tags, and generated-source definitions where appropriate; server config for
+  global balance numbers such as mana costs, regeneration rates, healing radii, channel
+  timings, cooldowns, siege thresholds, starvation rates, guardian health, and item lifetime
+  extensions.
 
 V1 does not include using the crafting-grid focus after it is unlocked. The unlock is the
 release endpoint and the bridge into the next milestone. Crafting-grid use, normal
@@ -1596,8 +1639,9 @@ access are post-v1 work.
 V1 also excludes campaign prism multiblocks, seven-hue economy, hue feeding, death cairns,
 death-corruption, full inventory telekinesis, co-op rainbow, solo heal beam as a general
 restoration tool, water-walk, raft, frost-walk, levitation, flight, deep bore upgrades,
-later anchor tiers, bespoke guardian variants, public Modrinth packaging, public minimaps,
-custom dimensions, Nether progression, and End progression.
+basic bore, baubles, later anchor tiers, bespoke guardian variants, public Modrinth
+packaging, public-facing documentation, public minimaps, custom dimensions, Nether
+progression, and End progression.
 
 ## Out of Scope
 
