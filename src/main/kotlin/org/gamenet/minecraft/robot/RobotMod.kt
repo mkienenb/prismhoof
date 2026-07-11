@@ -2,8 +2,12 @@ package org.gamenet.minecraft.robot
 
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.`object`.builder.v1.entity.FabricDefaultAttributeRegistry
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents
 import net.minecraft.entity.EntityType
 import net.minecraft.entity.SpawnGroup
+import net.minecraft.item.Item
+import net.minecraft.item.ItemGroups
+import net.minecraft.item.SpawnEggItem
 import net.minecraft.registry.Registries
 import net.minecraft.registry.Registry
 import net.minecraft.util.Identifier
@@ -54,6 +58,16 @@ object RobotMod : ModInitializer {
             .build("baby_unicorn"),
     )
 
+    // Creative-only spawn egg for the adult unicorn. Two-tone eggs draw from these
+    // colors (cream base, magenta spots), so no texture is needed. In 1.21.1 the
+    // SpawnEggItem ctor is (EntityType<out MobEntity>, primaryColor, secondaryColor,
+    // Item.Settings) and items still register without a RegistryKey argument.
+    val UNICORN_SPAWN_EGG: SpawnEggItem = Registry.register(
+        Registries.ITEM,
+        Identifier.of(MOD_ID, "unicorn_spawn_egg"),
+        SpawnEggItem(UNICORN, 0xF8F0E0, 0xE060C0, Item.Settings()),
+    )
+
     override fun onInitialize() {
         FabricDefaultAttributeRegistry.register(ROBOT, RobotEntity.createRobotAttributes())
         FabricDefaultAttributeRegistry.register(
@@ -65,6 +79,9 @@ object RobotMod : ModInitializer {
         FabricDefaultAttributeRegistry.register(
             BABY_UNICORN, BabyUnicornEntity.createBabyUnicornAttributes(),
         )
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register { entries ->
+            entries.add(UNICORN_SPAWN_EGG)
+        }
         logger.info("Robot initialized")
     }
 }
