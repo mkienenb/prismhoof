@@ -124,7 +124,7 @@ still afford to dig my way home?*
 12. As a player, I want mouth pickup to be intentional rather than automatic, so that random
     drops never clog the only physical item slot I have.
 13. As a player, I want ordinary items to be kept out of my hotbar, so that the hotbar
-    remains a row of attuned foci and baubles rather than a hidden backpack.
+    remains a row of attuned foci rather than a hidden backpack.
 14. As a player, I want the horn to break stone, ore, and everything harder, so that the
     hardness of a block is the natural gate on my magic.
 15. As a player, I want telekinesis to lift whole stacks for mana, so that the free option
@@ -438,8 +438,9 @@ progression, and no tech tree is needed to express it. A drained unicorn is neve
 gravel. Hoof breaking produces normal block drops and is balanced by a short custom
 windup/cooldown rather than alternate loot. Exact timing is playtest tuning.
 
-**The hotbar is an attunement bar, not a backpack.** Locked hotbar slots accept foci,
-baubles, and future unicorn equipment, not ordinary blocks, resources, food, or tools.
+**The hotbar is an attunement bar, not a backpack.** Locked hotbar slots accept foci in v1,
+with baubles and future unicorn equipment deferred until those systems exist. They do not
+accept ordinary blocks, resources, food, or tools.
 Number keys still select those slots, preserving the input model without implying hands.
 The mouth is the only ordinary carried-item slot in the opening game, it holds exactly one
 item, and pickup is intentional only. Walking over drops does not fill the mouth.
@@ -478,10 +479,10 @@ disabled entirely until telekinesis exists.
 the single mouth-held stack without behaving like a second hotbar. This makes placement
 failures, pickup state, and transmutation setup readable without opening inventory.
 
-**The first telekinesis is only a pull-to-mouth assist.** The first playable may let a
-player spend a little mana to pull a nearby item stack into mouth range or directly into an
-empty mouth slot. It does not move items into inventory, storage, or hotbar slots. Full
-inventory telekinesis is a later capability.
+**The first telekinesis is only a pull-to-mouth assist.** The first playable lets a player
+spend a little mana to pull a nearby item stack into mouth range or directly into an empty
+mouth slot. It does not move items into inventory, storage, or hotbar slots. Full inventory
+telekinesis is a later capability.
 
 **Vanilla item-in-hand rendering is suppressed entirely**, not repositioned. No code path
 exists in which a player interacts with a block via a held tool.
@@ -617,6 +618,15 @@ pack's core restore-colour verb rather than behind arbitrary material collection
 chain is tunable, but it must not require killing the guardian because siege is an equal
 route.
 
+**V1 unlock endpoint is a flag, not craftable content.** In narrow v1 the first-anchor cleanse
+flips a single shared, persisted "crafting-grid focus recipe known/available" flag. The
+transmute chain that produces the crafting-grid focus and the focus item itself are stubbed
+and deferred to the next milestone — v1 does not require the player to obtain or use the
+crafting-grid focus. The deterministic contract v1 must satisfy and test is: cleansing the
+first anchor sets the flag, the flag persists across reload, and the flag is what gates the
+recipe's later availability. This keeps the unlock as the release endpoint and the bridge into
+the next milestone without pulling any crafting-grid content into v1.
+
 **The broader spellbook stays unorganised until after narrow v1.** Break, bore, place,
 transmute, telekinesis, crafting-grid, heal-beam, rainbow, two attack spells, water-walk,
 and jump are the expected early campaign verbs, but narrow v1 only commits to the spells
@@ -702,7 +712,7 @@ does not track per-orb hue. The pickup effect, pulse, and render treatment must 
 it from ordinary XP light without implying a specific colour reagent.
 
 **Only hostile and corrupted conflict grants mana orbs in v1.** Hostile mob kills,
-corrupted mob kills, guardians, and possibly anchor cleanses are deliberate mana sources.
+corrupted mob kills, and guardians are deliberate mana-orb sources.
 Passive, industrial, and mining XP sources are pruned: furnace and smelting XP, ore-breaking
 XP, breeding XP, fishing XP, trading XP, bottles o' enchanting, and advancement-style XP
 where it would function as gameplay income. Smelting iron, breeding animals, mining coal,
@@ -838,8 +848,8 @@ only after an anchor fight has been played.
 
 **One anchor, two routes, both available solo and paired.**
 
-- *Combat route.* Kill the guardian, break the anchor by force. A co-op rainbow over the
-  anchor is a burst finisher, not a bypass.
+- *Combat route.* Kill the guardian, break the anchor by force. After v1, a co-op rainbow
+  over the anchor is a burst finisher, not a bypass.
 - *Siege route.* The guardian feeds on the corruption around it. Encircle the anchor with
   prisms, shrines, and hues; the guardian starves into a dormant non-combat state; cleanse
   the anchor at leisure.
@@ -876,9 +886,9 @@ guardian is killed or made dormant, the player targets the ruined portal's ancho
 channels a cleanse. The anchor continues to emit a visible and audible corruption pulse on a
 slow fixed rhythm; if the pulse lands during the channel, the attempt is cancelled without
 spending the full cleanse cost. The first anchor requires one clean uninterrupted channel,
-so the player succeeds by starting just after a pulse or by using co-op rainbow as the
-faster finisher. Later anchors may retain partial progress, add safe positions, or vary
-pulse rhythms, but the first anchor keeps the rule legible.
+so the player succeeds by starting just after a pulse. Later anchors may retain partial
+progress, add safe positions, use co-op rainbow as a faster finisher, or vary pulse rhythms,
+but the first anchor keeps the rule legible.
 
 **The first guardian is a leash-bound portal warden.** It stays near the ruined portal
 rather than chasing the player across the world. Its first combat pattern teaches spacing,
@@ -938,9 +948,9 @@ loop readable for a horse-sized player.
 portal heals a meaningful region around it and unlocks the next body-verb milestone: fine
 telekinesis expressed as a 3x3 crafting-grid focus. The reward is not raw vanilla loot as
 the headline. The headline is that the map changes and the unicorn can now perform a kind
-of careful magical manipulation that was impossible at spawn. A small fixed mana or
-hue-adjacent material payout is acceptable, but combat and siege routes must grant the same
-progression outcome.
+of careful magical manipulation that was impossible at spawn. In v1, the first anchor gives
+no direct mana payout or material loot payout; combat and siege routes grant the same world
+restoration and shared recipe unlock.
 
 **The crafting-grid focus is unlocked as a recipe, not directly granted.** The first anchor
 cleanse reveals or enables a deterministic transmutation recipe for the crafting-grid focus.
@@ -1076,10 +1086,10 @@ from solving the underground mana problem by accident. Deep work still belongs t
 spells and underground prisms.
 
 **Shrines are yellow-leaning without becoming hue faucets.** Bell shrines belong to the
-yellow theme of daylight, social spaces, and villages. Activation may award a small
-one-time yellow pigment chance or reveal a yellow-adjacent transmutation opportunity, but it
-must not become a repeatable pigment farm. The guaranteed reward is colour, a landmark, and
-travel utility; hue economy rules remain their own pass.
+yellow theme of daylight, social spaces, and villages. In v1, activation grants colour, a
+landmark, and travel utility only: no pigment payout, no material payout, and no optional
+reward roll. Later shrine tiers may add one-time hue-weighted rewards after the hue economy
+exists, but ordinary bell shrines must not become repeatable pigment farms.
 
 **Shrines contribute to siege only through the colour field.** If a shrine's fixed source
 overlaps an anchor's visible siege ring, it helps starve the guardian exactly as any other
@@ -1094,11 +1104,11 @@ should still be ringable for feedback or navigation flavour, but it must not cre
 sources, deepen the field repeatedly, or pay repeated rewards.
 
 **Shrine state is explicit saved world state.** The world persists shrine identity,
-activation state, source id, activation time, and optional reward payout state. The source
-list remains authoritative for healing, but shrine state must survive block/entity reloads
-and support debug repair if a bell is broken, regenerated, or migrated. Operators need
-commands to list shrine candidates, inspect activation, force activation/deactivation, and
-rebind a shrine to a replacement bell block.
+activation state, source id, and activation time. The source list remains authoritative for
+healing, but shrine state must survive block/entity reloads and support debug repair if a
+bell is broken, regenerated, or migrated. Operators need commands to list shrine candidates,
+inspect activation, force activation/deactivation, and rebind a shrine to a replacement bell
+block.
 
 **Discovered anchors can starve while players are away.** Once the first anchor has been
 found or initialized, siege progress does not require a player to stand nearby. If the
@@ -1115,6 +1125,27 @@ anchor is the guaranteed first-tier anchor. It should not persist a separate lis
 objects or placed contributors. Coverage comes from the colour-field/source model at the
 anchor ring. Debug or admin commands must be able to inspect and repair anchor state so a
 bad entity, block, or migration bug cannot strand campaign progression.
+
+**Neutralizing the guardian is the cleanse (v1).** Reaching `guardian killed` (combat) or
+`guardian dormant` (siege starvation) is terminal and equivalent: either one directly fires
+cleanse completion — the restored region plus the shared crafting-grid recipe-unlock flag.
+There is no separate player-triggered cleanse step in v1; the two routes are symmetric by
+design. The explicit v1 anchor transition table:
+
+- `undiscovered` → `discovered/initialized` : a player finds or the world initializes the
+  guaranteed first anchor.
+- `discovered` → `guardian killed` : players defeat the guardian in combat.
+- `discovered` → `guardian dormant` : the siege starvation meter completes over server/world
+  time while the ring stays sufficiently healed (advances even with no player nearby).
+- `guardian killed` and `guardian dormant` are both terminal-neutralized and both fire
+  `cleanse complete` on entry.
+- `cleanse complete` (entry action) : mark restored region, set the shared recipe-unlock flag,
+  record reward unlocks. Sticky — never re-fires, never pays twice.
+- Debug commands may force any transition (locate, force guardian state, reset, recompute
+  coverage, spawn/despawn guardian, force/revoke unlock) under permission gating.
+
+All transitions are deterministic and covered by automated lifecycle/persistence tests
+(each edge, sticky reward, persistence across reload).
 
 **The first anchor is shared world progression.** The guaranteed first-tier anchor belongs
 to the world or LAN team, not to individual players. Any player can discover, fight, siege,
@@ -1143,12 +1174,10 @@ attention, recovery, and rainbow cleanse acceleration, but it should not introdu
 required mechanic for the first anchor. Later anchors can lean harder into co-op-specific
 pressure once the baseline loop is proven.
 
-**Full co-op rainbow is not a blocker for the first anchor.** The first anchor must be
-completable with the solo cleanse or solo beam path. If rainbow is implemented, it
-accelerates the cleanse and should respect the same guardian-resolved and pulse-interruption
-rules. If rainbow is not implemented yet, the anchor milestone still needs the integration
-hooks for channel acceleration, two-player interruption, and future rainbow validation, but
-the baseline anchor loop should not wait on the full co-op system.
+**Full co-op rainbow is not part of the first anchor.** The first anchor must be completable
+with the solo cleanse path. The anchor milestone still exposes integration hooks for later
+channel acceleration, two-player interruption, and future rainbow validation, but the
+baseline anchor loop must not wait on the full co-op system or the solo heal beam.
 
 **First-anchor multiplayer scaling is light.** Guardian health and siege coverage
 thresholds stay fixed regardless of player count. With multiple players present, the
@@ -1244,8 +1273,9 @@ holding territory.
 
 **Standing rest replaces beds from the first playable.** Beds are unusable by unicorn
 players. Standing rest is always physically possible, but only healed land grants night
-skip. In corrupted land, resting may show the posture and possibly modest recovery, but it
-does not skip the server night. In healed land, standing rest can skip night for the group.
+skip. In corrupted land, resting shows the posture and feedback only; it grants no recovery
+benefit and does not skip the server night. In healed land, standing rest can skip night for
+the group.
 
 **Grazing feeds a unicorn anywhere grass grows, slowly in the grey.** This mirrors the mana
 rule and prevents starvation deadlock underground. Special foods remain as buffs, keeping
@@ -1287,6 +1317,16 @@ pinned mod versions.
 unicorn mod or using a mismatched unicorn protocol/content version. Full asset hashing and
 complete modpack verification wait for packaging.
 
+**Handshake match rule (v1: exact-match, pinned).** The server accepts a client only when the
+client's unicorn protocol/content version string equals the server's exactly, AND every
+required mod id in the server's list is present on the client at its pinned version. Any
+missing required mod, extra version drift on a required mod, or unicorn protocol/content
+mismatch is a rejection. No semantic-range or ">= minimum" comparison in v1 — the pinned pack
+means every participant runs identical builds, so exact equality is the whole contract.
+Rejection returns a named-mismatch disconnect message identifying which check failed (missing
+mod id, mod version mismatch, or unicorn protocol/content mismatch). This is a deterministic
+contract and is covered by automated tests (accept-on-match, reject-on-each-failure-mode).
+
 **Beyond Sodium, Lithium, Fabric API and the Kotlin adapter, no third-party mods in v1.**
 
 **Sodium is the hard renderer gate; Lithium ships from the start.** The first playable is
@@ -1324,7 +1364,7 @@ It includes:
 
 - Always-unicorn player rendering, horse-sized hitbox, modest unicorn movement, basic
   third-person camera framing, and minimal first-person body cues.
-- Locked attunement hotbar for foci and baubles.
+- Locked attunement hotbar for foci only.
 - Suppressed vanilla held-item rendering.
 - Hoof breaking for the narrow `hoof_breakable` tag, with normal drops and a short
   windup/cooldown.
@@ -1430,11 +1470,11 @@ starvation meter, dormancy state, and lifecycle state.
 
 The cleanse and reward flow must demonstrate that, once the guardian is killed or dormant,
 the anchor core can be cleansed by one uninterrupted solo channel timed between pulses; pulse
-interruption cancels the attempt without spending the full cleanse cost; co-op rainbow is
-not required but, if present, uses the same guardian-resolved and pulse-interruption hooks;
-the cleansed anchor removes its negative source, becomes a permanent positive regional
-colour source without respawn behaviour, remains an inert non-Nether landmark, and unlocks a
-shared crafting-grid focus recipe rather than directly granting a single focus.
+interruption cancels the attempt without spending the full cleanse cost; the anchor exposes
+the guardian-resolved and pulse-interruption hooks that a later co-op rainbow will reuse; the
+cleansed anchor removes its negative source, becomes a permanent positive regional colour
+source without respawn behaviour, remains an inert non-Nether landmark, and unlocks a shared
+crafting-grid focus recipe rather than directly granting a single focus.
 
 Persistence and recovery must demonstrate that anchor identity, first-anchor selection,
 guardian state, starvation state, cleanse completion, reward unlocks, and the resulting
@@ -1478,9 +1518,8 @@ unlock.
    dormancy/cleanse state, colour source data, inert portal state, and recipe unlock persist.
 14. Connect a second client or late joiner and confirm the shared recipe unlock is available
    while each player still needs to craft and attune their own crafting-grid focus.
-15. If co-op rainbow exists, smoke-test that it accelerates the post-resolution cleanse while
-   respecting pulse interruption; if it does not exist, confirm the anchor exposes the debug
-   or integration hooks needed for later two-player validation.
+15. Confirm the anchor exposes the debug or integration hooks needed for a later co-op
+   rainbow to accelerate post-resolution cleanse while respecting pulse interruption.
 
 ### Exploration shrine acceptance criteria
 
@@ -1501,9 +1540,9 @@ deep-cave-cleansing, no respawn assignment, no storage behaviour, no hue feeding
 repeatable reward. If the shrine overlaps an anchor siege ring, starvation contribution must
 come only from the resulting colour-field coverage.
 
-Persistence and recovery must demonstrate that shrine activation state, source id, optional
-one-time reward state, and debug inspection survive server restart. Operator/debug commands
-must be able to list candidates, inspect an activated shrine, force activation or
+Persistence and recovery must demonstrate that shrine activation state, source id, and debug
+inspection survive server restart. Operator/debug commands must be able to list candidates,
+inspect an activated shrine, force activation or
 deactivation, remove/rebuild its source, and rebind state to a replacement bell if world
 generation or block loss invalidates the original bell.
 
@@ -1524,8 +1563,8 @@ generation or block loss invalidates the original bell.
    source to confirm the intended size ordering.
 7. Place or initialize an anchor whose siege ring overlaps the shrine footprint; confirm
    siege coverage changes only according to the healed field, with no shrine-count shortcut.
-8. Restart the server and confirm shrine state, source data, activated visuals, optional
-   reward state, and debug commands still agree across two clients.
+8. Restart the server and confirm shrine state, source data, activated visuals, and debug
+   commands still agree across two clients.
 9. Break or replace the bell with operator tools in a test world, then use debug repair to
    rebind or deactivate the shrine without corrupting the source list.
 
@@ -1644,7 +1683,24 @@ build proves the Yarn names are real and nothing else. Whether the hitbox feels 
 whether the grey border reads from a hilltop, and whether the anchor pulse rhythm is tense or
 merely irritating are answerable only by running the client and looking. The co-op verbs are
 answerable only by two people running it at once. Budget for that; it is the only test that
-matters and the one that cannot be automated.
+matters for feel, rendering, and multiplayer experience.
+
+**Deterministic behaviour still needs automated tests.** Manual release gates do not replace
+automated coverage for rules that can be asserted without judging feel. Future implementation
+plans should include automated tests for recipe matching, locked hotbar and mouth-slot
+contracts, item pickup rules, mana source pruning, corruption source-list and lattice
+derivation, persistence serialization and data versions, protocol/content handshake
+validation, anchor and shrine lifecycle state machines, debug
+command state changes, and v1 inclusion/exclusion rules. Client screenshots and two-client
+manual scripts remain the acceptance gates for camera feel, rendered colour boundaries,
+audiovisual legibility, movement feel, anchor timing feel, and real multiplayer UX.
+
+**Siege coverage testing is deferred to its implementation phase (deliberate).** Because the
+siege coverage→starvation numbers (ring geometry, threshold, coverage formula, starvation
+rate) are unpicked playtest tuning in v1, this PRD sets no siege test contract. The phase that
+builds siege coverage owns its own test decision. This is an intentional carve-out from the
+automated-testing policy above, not an oversight — recorded so it is not mistaken for a silent
+gap during planning.
 
 **The horse-sized hitbox will generate bug reports that are actually design.** "I can't get
 into my house" is working as intended. Say so in the pack description, before the first
@@ -1833,8 +1889,9 @@ grey patches, draining mana on hit, resisting non-hue attacks, splitting into sp
 shielding near anchors, or fleeing into dark terrain. Avoid a broad bestiary until the shard,
 mana, and anchor loops prove they need more enemies.
 
-**Mana drops are source-qualified.** Hostile kills, corrupted kills, guardian resolution,
-and anchor cleanses can produce mana. Passive animals, farming, breeding, furnace loops,
+**Mana drops are source-qualified.** Hostile kills, corrupted kills, and guardian resolution
+can produce mana. Later anchor cleanses may produce mana after the reward economy exists,
+but the v1 first-anchor cleanse does not. Passive animals, farming, breeding, furnace loops,
 mining XP, villager loops, and ordinary automation cannot. Drop rates should be tuned so
 fighting can fund fighting for a skilled player without becoming the best way to fund every
 spell in the pack.
