@@ -85,14 +85,17 @@ class RepositionGameTest : FabricGameTest {
 
                 if (tick >= 210L) {
                     asserted = true
-                    // Comfortably clear of the 6-block minimum -- an escape into charge
-                    // range, not a step that leaves the unicorn to be hit again. The retreat
-                    // now aims back to 11 (up from 9) at speed 1.8 (up from 1.6), so against
-                    // this closing target it peaks well past where the old 9-block aim did
-                    // (~7.2); the stub it replaced shuffled to 4.7 and was overrun. The
-                    // +1.75 line pins the larger standoff and still leaves room on both sides.
+                    // Clear of the 6-block minimum -- an escape into charge range, not a step
+                    // that leaves the unicorn to be hit again. The retreat aims back to 11.5 at
+                    // the *calmed* speed 1.2 (down from 1.7, effective 0.48 x 1.2 = 0.576);
+                    // against this teleported closer it peaks ~7.3-7.6. A hand-teleported target
+                    // carries no engine velocity, so the velocity-aware lead is inert here --
+                    // this pins the base retreat geometry, and the live-velocity behaviour is
+                    // proven separately in `RetreatLeadGameTest`. The stub this replaced shuffled
+                    // to 4.7 and was overrun; the +0.75 line sits well clear of that with margin
+                    // under the calmed retreat's actual reach.
                     context.assertTrue(
-                        maxRange >= AttackSelector.CHARGE_MIN_RANGE + 1.75,
+                        maxRange >= AttackSelector.CHARGE_MIN_RANGE + 0.75,
                         "the target closed at $CREEP/tick and the unicorn only ever opened the " +
                             "gap to $maxRange; it must back clear of the " +
                             "${AttackSelector.CHARGE_MIN_RANGE}-block dead band into charge range, " +
@@ -108,8 +111,9 @@ class RepositionGameTest : FabricGameTest {
         /**
          * A brisk walk-in -- a threat closing on the unicorn at a shade over player-sprint
          * pace, which is the race the retreat has to win. The old stub lost it, dragged down
-         * to 4.7 blocks and overrun; the fix holds 7.2. Slower than this and even the stub
-         * eventually wanders clear, so the closing target is what makes this a real test.
+         * to 4.7 blocks and overrun; the calmed retreat still peaks ~7.6. Slower than this and
+         * even the stub eventually wanders clear, so the closing target is what makes this a
+         * real test.
          */
         const val CREEP = 0.30
     }

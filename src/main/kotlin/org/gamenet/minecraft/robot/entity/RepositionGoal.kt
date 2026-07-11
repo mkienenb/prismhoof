@@ -79,17 +79,17 @@ class RepositionGoal(private val entity: HornedEntity) : Goal() {
      * it every repath. Each roll landed a random point within the retreat radius, often only
      * a block or two further out and off to the flank, so the unicorn shuffled sideways as
      * much as back and lost the race with a target walking straight in: move a little, get
-     * hit, move a little, get hit. The fix aims at a *fixed* point -- straight back from the
-     * target, out at the middle of the charge band -- so a single retreat clears the whole
-     * 4-to-6 dead band with margin and ends where the charge is legal, and does it at a brisk
-     * pace rather than an amble.
+     * hit, move a little, get hit. The fix aims at a committed point straight back from the
+     * target -- out at [RETREAT_TARGET_RANGE], and further still when the target is closing
+     * fast (see [retreatDestination]'s velocity-aware lead) -- so a single retreat clears the
+     * whole 4-to-6 dead band with margin and ends where the charge is legal, at a calm pace.
      *
      * [NoPenaltyTargeting] stays as the fallback for the one case the straight line cannot
      * serve: a unicorn backed against a wall, whose retreat point is unreachable. It sidles
      * along the obstacle instead of grinding into the stone, exactly as `FleeEntityGoal` does.
      */
     private fun backAway(target: net.minecraft.entity.LivingEntity) {
-        val dest = retreatDestination(entity.pos, target.pos)
+        val dest = retreatDestination(entity.pos, target.pos, target.velocity)
         if (entity.navigation.startMovingTo(dest.x, dest.y, dest.z, RETREAT_SPEED)) return
 
         val away = NoPenaltyTargeting.findFrom(entity, RETREAT_HORIZONTAL, RETREAT_VERTICAL, target.pos)
@@ -103,18 +103,27 @@ class RepositionGoal(private val entity: HornedEntity) : Goal() {
     companion object {
         /**
          * Where to retreat to: straight back from the target along the current bearing, out
-         * at [RETREAT_TARGET_RANGE] from the target.
+         * at a *velocity-aware* range from the target.
          *
          * Pure geometry, so the decisive-escape arithmetic can be checked without a world.
-         * Aiming at a point a fixed distance from the *target* (not a fixed distance from the
+         * Aiming at a point a distance from the *target* (not a fixed distance from the
          * unicorn) means the destination is past the 6-block minimum no matter where in the
-         * dead band the unicorn started, and never past the 12-block maximum, so the retreat
-         * ends in charge range rather than overshooting out of it.
+         * dead band the unicorn started.
+         *
+         * The base standoff is [RETREAT_TARGET_RANGE], but a fast pursuer eats into the gap
+         * between repaths ([REPATH_INTERVAL_TICKS] apart), so the aim leads the closing
+         * threat: `effectiveRange = RETREAT_TARGET_RANGE + LEAD_TICKS * closingSpeed`, where
+         * `closingSpeed` is the component of the target's horizontal velocity *along the flee
+         * axis* -- how fast the target is running into the unicorn. Negatives (a fleeing or
+         * idle target) clamp to 0 so they never shrink the range, and the whole thing caps at
+         * [RETREAT_MAX_RANGE] so it never bolts to the horizon. A stationary target reproduces
+         * the old fixed-range point exactly.
          */
-        fun retreatDestination(from: Vec3d, targetPos: Vec3d): Vec3d {
+        fun retreatDestination(from: Vec3d, targetPos: Vec3d, targetVel: Vec3d): Vec3d {
             val dx = from.x - targetPos.x
             val dz = from.z - targetPos.z
             val dist = Math.sqrt(dx * dx + dz * dz)
+            // awayDir: horizontal unit vector from the target to the unicorn -- the way to run.
             // Degenerate only if the target is exactly underfoot; back off along +x then.
             val ux: Double
             val uz: Double
@@ -123,10 +132,15 @@ class RepositionGoal(private val entity: HornedEntity) : Goal() {
             } else {
                 ux = dx / dist; uz = dz / dist
             }
+            // How fast the target is closing along the flee axis. Positive when it chases into
+            // the unicorn (target velocity points the same way as awayDir); clamp negatives.
+            val closingSpeed = Math.max(0.0, targetVel.x * ux + targetVel.z * uz)
+            val effectiveRange =
+                Math.min(RETREAT_MAX_RANGE, RETREAT_TARGET_RANGE + LEAD_TICKS * closingSpeed)
             return Vec3d(
-                targetPos.x + ux * RETREAT_TARGET_RANGE,
+                targetPos.x + ux * effectiveRange,
                 from.y,
-                targetPos.z + uz * RETREAT_TARGET_RANGE,
+                targetPos.z + uz * effectiveRange,
             )
         }
 
@@ -142,17 +156,41 @@ class RepositionGoal(private val entity: HornedEntity) : Goal() {
          */
         const val RETREAT_TARGET_RANGE = 11.5
 
+        /**
+         * How many ticks of the target's closing speed the retreat aim leads by. Sized to the
+         * gap between repaths ([REPATH_INTERVAL_TICKS] = 10): the aim is only refreshed that
+         * often, so leading by that many ticks of closing motion keeps the destination ahead of
+         * where a fast pursuer will actually be by the next repath, instead of behind it.
+         * Kept numerically equal to [REPATH_INTERVAL_TICKS] (a `const val` cannot call
+         * `.toDouble()`, so it is written as the literal 10.0).
+         */
+        const val LEAD_TICKS = 10.0
+
+        /**
+         * Cap on the velocity-led range, so a very fast closing target cannot fling the aim out
+         * to the horizon and turn a back-away into a bolt. 16 sits a few blocks past the base
+         * [RETREAT_TARGET_RANGE] and past [AttackSelector.CHARGE_MAX_RANGE], leaving the lead
+         * room to matter against a real pursuer while still bounding it.
+         */
+        const val RETREAT_MAX_RANGE = 16.0
+
         /** A walk. Closing at a run would carry the unicorn straight through its band. */
         const val APPROACH_SPEED = 1.0
 
         /**
-         * Brisk, not a bolt. Faster than the amble so the retreat wins the race with a
-         * target walking straight in; the fixed destination stops it on arrival, so the
-         * extra speed only reaches charge range sooner, it does not overshoot. Eased back to
-         * 1.7 (from 1.8) because the turn-and-go read as jerky in client -- halfway to the
-         * old 1.6.
+         * A walk-back multiplier, **1.2, down from 1.7.** The retreat's *effective* pace is
+         * [UnicornEntity]'s `GENERIC_MOVEMENT_SPEED` (0.48) times this, so at 1.7 it ran
+         * 0.48 x 1.7 = 0.816 -- and because the body turns at a roughly fixed rate, that speed
+         * covered a lot of ground mid-turn and the turn-and-go read as jerky/whippy in client.
+         *
+         * 0.48 x 1.2 = 0.576 restores the *original* retreat pace (old attribute 0.35 x old
+         * multiplier 1.6 ~= 0.56), so the turn-and-go feels like it did before the movement
+         * attribute was bumped to outrun baby zombies. The raised attribute still tops out fast
+         * enough that 0.576 clears a baby zombie's 0.345 with a comfortable margin -- the
+         * outrun is preserved; only the retreat's turn is calmed. Reversing the multiplier, not
+         * the attribute, is what keeps both true at once.
          */
-        const val RETREAT_SPEED = 1.7
+        const val RETREAT_SPEED = 1.2
 
         const val LOOK_DEGREES_PER_TICK = 30.0f
         const val REPATH_INTERVAL_TICKS = 10

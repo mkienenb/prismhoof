@@ -23,11 +23,13 @@ class RepositionSpec : ShouldSpec({
         return Math.sqrt(dx * dx + dz * dz)
     }
 
+    val still = Vec3d.ZERO
+
     context("the retreat destination") {
-        should("land in the middle of the charge band, out from the target") {
+        should("land in the middle of the charge band, out from a stationary target") {
             val target = Vec3d(0.0, 0.0, 5.0)
             val unicorn = Vec3d(0.0, 0.0, 0.0) // 5 blocks in front, deep in the dead band
-            val dest = RepositionGoal.retreatDestination(unicorn, target)
+            val dest = RepositionGoal.retreatDestination(unicorn, target, still)
             rangeToTarget(dest, target) shouldBe RepositionGoal.RETREAT_TARGET_RANGE
         }
 
@@ -35,34 +37,65 @@ class RepositionSpec : ShouldSpec({
             // From anywhere in the front dead band, one retreat ends comfortably in range.
             for (start in listOf(0.5, 1.0, 2.0, 3.0, 4.0, 5.9)) {
                 val target = Vec3d(0.0, 0.0, start)
-                val dest = RepositionGoal.retreatDestination(Vec3d(0.0, 0.0, 0.0), target)
+                val dest = RepositionGoal.retreatDestination(Vec3d(0.0, 0.0, 0.0), target, still)
                 rangeToTarget(dest, target) shouldBeGreaterThanOrEqual AttackSelector.CHARGE_MIN_RANGE + 2.0
             }
         }
 
-        should("never overshoot past the 12-block charge maximum") {
+        should("not overshoot the charge maximum against a stationary target") {
             val target = Vec3d(0.0, 0.0, 5.0)
-            val dest = RepositionGoal.retreatDestination(Vec3d(0.0, 0.0, 0.0), target)
+            val dest = RepositionGoal.retreatDestination(Vec3d(0.0, 0.0, 0.0), target, still)
             rangeToTarget(dest, target) shouldBeLessThanOrEqual AttackSelector.CHARGE_MAX_RANGE
         }
 
         should("retreat straight back along the current bearing, keeping the target ahead") {
             // Target dead ahead (+z): the destination is directly behind (-z), same x.
             val target = Vec3d(0.0, 0.0, 5.0)
-            val dest = RepositionGoal.retreatDestination(Vec3d(0.0, 0.0, 0.0), target)
+            val dest = RepositionGoal.retreatDestination(Vec3d(0.0, 0.0, 0.0), target, still)
             dest.x shouldBe 0.0
             (dest.z < 0.0) shouldBe true
         }
 
         should("preserve the unicorn's own height, not the target's") {
-            val dest = RepositionGoal.retreatDestination(Vec3d(0.0, 64.0, 0.0), Vec3d(0.0, 70.0, 5.0))
+            val dest = RepositionGoal.retreatDestination(Vec3d(0.0, 64.0, 0.0), Vec3d(0.0, 70.0, 5.0), still)
             dest.y shouldBe 64.0
         }
 
         should("not divide by zero when the target is exactly underfoot") {
             val here = Vec3d(3.0, 0.0, 3.0)
-            val dest = RepositionGoal.retreatDestination(here, here)
+            val dest = RepositionGoal.retreatDestination(here, here, still)
             rangeToTarget(dest, here) shouldBe RepositionGoal.RETREAT_TARGET_RANGE
+        }
+    }
+
+    context("the velocity-aware lead") {
+        // Unicorn at origin, target 5 ahead in +z; the flee axis is -z, so a target
+        // moving in -z (toward the unicorn) is closing.
+        val target = Vec3d(0.0, 0.0, 5.0)
+        val unicorn = Vec3d(0.0, 0.0, 0.0)
+
+        should("push the destination out by LEAD_TICKS * closing speed") {
+            val s = 0.2 // blocks/tick closing straight in along the flee axis (-z)
+            val dest = RepositionGoal.retreatDestination(unicorn, target, Vec3d(0.0, 0.0, -s))
+            rangeToTarget(dest, target) shouldBe
+                RepositionGoal.RETREAT_TARGET_RANGE + RepositionGoal.LEAD_TICKS * s
+        }
+
+        should("only count the component along the flee axis, not crosswise motion") {
+            // Pure sideways velocity (+x) has zero component along the -z flee axis.
+            val dest = RepositionGoal.retreatDestination(unicorn, target, Vec3d(0.5, 0.0, 0.0))
+            rangeToTarget(dest, target) shouldBe RepositionGoal.RETREAT_TARGET_RANGE
+        }
+
+        should("clamp a fleeing or idle target's negative closing to zero") {
+            // Target moving away (+z, same way as the unicorn flees) must not shrink the range.
+            val dest = RepositionGoal.retreatDestination(unicorn, target, Vec3d(0.0, 0.0, 0.5))
+            rangeToTarget(dest, target) shouldBe RepositionGoal.RETREAT_TARGET_RANGE
+        }
+
+        should("cap the led range so a very fast pursuer never bolts to the horizon") {
+            val dest = RepositionGoal.retreatDestination(unicorn, target, Vec3d(0.0, 0.0, -10.0))
+            rangeToTarget(dest, target) shouldBe RepositionGoal.RETREAT_MAX_RANGE
         }
     }
 })
